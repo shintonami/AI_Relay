@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+
+relay="$(dirname "$0")/relay"
+if [ -n "${AI_RELAY_ENGINE:-}" ]; then
+    set -- -engine "$AI_RELAY_ENGINE"
+fi
+exec "$relay" -desktop "$@" -listen 127.0.0.1:8080

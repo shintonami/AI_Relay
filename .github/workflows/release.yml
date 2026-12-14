@@ -1,0 +1,98 @@
+name: Build and release AI Relay
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: go.mod
+      - run: go vet ./... && go test -race ./...
+      - run: sh desktop/linux/build.sh amd64 && sh desktop/linux/build.sh arm64
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: linux
+          path: build/releases/*.tar.gz
+          if-no-files-found: error
+  macos:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: go.mod
+      - run: go test ./...
+      - run: |
+          version=$(sed -n 's/^const version = "\([^"]*\)"/\1/p' cmd/relay/main.go)
+          sh desktop/macos/build.sh
+          codesign --verify --deep --strict "build/AI Relay.app"
+          mkdir -p build/releases
+          ditto -c -k --keepParent "build/AI Relay.app" "build/releases/AI-Relay-macOS-arm64-v${version}.zip"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: macos
+          path: build/releases/*.zip
+          if-no-files-found: error
+  windows:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: '10.0.x'
+      - run: go test ./...
+      - shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe")) {
+            choco install innosetup -y --version=6.5.4 --no-progress
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          ./desktop/windows/build.ps1
+      - shell: pwsh
+        run: |
+          $setup = Get-ChildItem build/releases/*-Setup.exe
+          $process = Start-Process $setup.FullName '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -PassThru -Wait
+          if ($process.ExitCode -ne 0) { exit $process.ExitCode }
+          $app = Join-Path $env:LOCALAPPDATA 'Programs/AI Relay'
+          if (-not (Test-Path "$app/AI-Relay.exe")) { throw 'Desktop executable was not installed' }
+          & "$app/relay.exe" --version
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: windows
+          path: build/releases/*-Setup.exe
+          if-no-files-found: error
+  release:
+    if: github.ref_type == 'tag'
+    needs: [linux, macos, windows]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          path: assets
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version=$(sed -n 's/^const version = "\([^"]*\)"/\1/p' cmd/relay/main.go)
+          test "$TAG" = "v$version"
+          cd assets
+          sha256sum -- *.tar.gz *.zip *.exe > SHA256SUMS.txt
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "AI Relay $version" --generate-notes --draft ./*
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest

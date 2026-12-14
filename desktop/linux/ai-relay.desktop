@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=AI Relay
+Comment=Monitor and manage your AI Relay
+Comment[ru]=Мониторинг и управление AI Relay
+Exec=/usr/bin/sh -c "exec ~/.local/lib/ai-relay/desktop.py"
+Icon=dev.ai_relay.desktop
+Terminal=false
+Categories=Network;
+StartupNotify=true

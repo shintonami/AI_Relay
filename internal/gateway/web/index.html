@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI Relay</title>
+  <link rel="stylesheet" href="/dashboard.css">
+  <script defer src="/i18n.js"></script>
+  <script defer src="/dashboard.js"></script>
+  <script defer src="/setup.js"></script>
+  <script defer src="/desktop-settings.js"></script>
+  <script defer src="/host-power.js"></script>
+</head>
+<body>
+  <header class="top"><div class="shell bar">
+    <span class="brand"><span class="mark" aria-hidden="true">↗</span> AI Relay</span>
+    <span class="status" id="health" role="status" data-i18n="Checking Relay">Checking Relay</span>
+  </div></header>
+  <main class="shell">
+    <nav class="tabs" role="tablist" data-i18n-label="Workspace" aria-label="Workspace">
+      <button id="tab-overview" type="button" role="tab" aria-selected="true" aria-controls="overview" data-i18n="Overview">Overview</button>
+      <button id="tab-requests" type="button" role="tab" aria-selected="false" aria-controls="requests" tabindex="-1" data-i18n="Requests">Requests</button>
+      <button id="tab-connection" type="button" role="tab" aria-selected="false" aria-controls="connection" tabindex="-1" data-i18n="Connection">Connection</button>
+      <button id="tab-settings" type="button" role="tab" aria-selected="false" aria-controls="settings" tabindex="-1" data-i18n="Settings">Settings</button>
+    </nav>
+    <div id="overview" role="tabpanel" aria-labelledby="tab-overview" tabindex="0">
+      <div class="page-head"><h1 data-i18n="Overview">Overview</h1></div>
+    <section id="hardware-panel" class="panel hardware" aria-labelledby="hardware-title">
+      <div class="panel-head"><h2 id="hardware-title" data-i18n="Hardware load">Hardware load</h2><select id="metrics-node" data-i18n-label="Compute device" aria-label="Compute device"><option value="local" data-i18n="Local">Local</option></select></div>
+      <p class="muted" id="metrics-status" role="status" data-i18n="Reading hardware\u2026">Reading hardware…</p>
+      <div id="metrics" class="models"></div>
+      <div id="trend" class="trend" hidden>
+        <div class="panel-head chart-head">
+          <h3 data-i18n="Load over time">Load over time</h3>
+          <div class="chart-controls">
+            <select id="chart-range" data-i18n-label="Chart range" aria-label="Chart range">
+              <option value="60" data-i18n="1 minute">1 minute</option>
+              <option value="300" data-i18n="5 minutes">5 minutes</option>
+              <option value="900" data-i18n="15 minutes">15 minutes</option>
+            </select>
+          </div>
+        </div>
+        <div class="chart-legend" id="chart-legend"></div>
+        <div class="chart-area">
+          <canvas id="load-chart" role="img" data-i18n-label="Hardware utilization over time" aria-label="Hardware utilization over time"></canvas>
+          <output id="chart-point" class="chart-point" hidden></output>
+        </div>
+      </div>
+    </section>
+      <div class="overview-grid">
+      <section class="panel devices" aria-labelledby="nodes-title">
+        <h2 id="nodes-title" data-i18n="Devices">Devices</h2>
+        <div id="device-list" class="models"></div>
+      </section>
+      <section class="panel" aria-labelledby="models-title">
+        <div class="panel-head"><h2 id="models-title" data-i18n="Models">Models</h2><button id="refresh" type="button" data-i18n="Refresh">Refresh</button></div>
+        <p id="inventory" class="muted" role="status" data-i18n="Loading models\u2026">Loading models…</p>
+        <div id="models" class="models"></div>
+      </section>
+      </div>
+    </div>
+    <div id="requests" role="tabpanel" aria-labelledby="tab-requests" tabindex="0" hidden>
+      <h1 data-i18n="Requests">Requests</h1>
+      <div id="request-hardware"></div>
+      <section class="panel" aria-labelledby="chat-title">
+        <h2 id="chat-title" data-i18n="Try a prompt">Try a prompt</h2>
+        <form id="chat">
+          <label for="model" data-i18n="Model">Model</label>
+          <select id="model" required disabled><option value="" data-i18n="Select a model">Select a model</option></select>
+          <label for="prompt" data-i18n="Prompt">Prompt</label>
+          <textarea id="prompt" rows="4" required data-i18n-placeholder="Ask your model something…" placeholder="Ask your model something…"></textarea>
+          <div class="actions">
+            <button type="submit" class="primary" id="send" disabled data-i18n="Generate">Generate</button>
+            <button type="button" id="stop" hidden data-i18n="Stop">Stop</button>
+            <span id="chat-status" class="muted" role="status"></span>
+          </div>
+        </form>
+        <p class="muted" id="routing-target" role="status"></p>
+        <pre id="answer" hidden tabindex="0" data-i18n-label="Model response" aria-label="Model response"></pre>
+        <p id="token-usage" class="muted" hidden></p>
+      </section>
+    <section class="panel" id="history-panel" aria-labelledby="history-title">
+      <div class="panel-head">
+        <h2 id="history-title" data-i18n="Session history">Session history</h2>
+        <button id="clear-history" type="button" disabled data-i18n="Clear history">Clear history</button>
+      </div>
+      <p class="muted" data-i18n="Only prompts sent from this window appear here.">Only prompts sent from this window appear here.</p>
+      <div id="history" class="models"></div>
+    </section>
+    <section class="panel" id="tasks-panel" hidden aria-labelledby="tasks-title">
+      <h2 id="tasks-title" data-i18n="Active generations">Active generations</h2>
+      <p class="muted" id="queue-counts" role="status"></p>
+      <p class="muted" id="tasks-status"></p>
+      <div id="tasks" class="models"></div>
+    </section>
+    </div>
+    <div id="connection" role="tabpanel" aria-labelledby="tab-connection" tabindex="0" hidden>
+      <h1 data-i18n="Connection">Connection</h1>
+    <section class="panel endpoint" aria-labelledby="api-title">
+      <div><h2 id="api-title" data-i18n="API endpoint">API endpoint</h2><p class="muted" data-i18n="Use this base URL in an OpenAI-compatible client.">Use this base URL in an OpenAI-compatible client.</p></div>
+      <input id="api-url" data-i18n-label="API base URL" aria-label="API base URL" readonly>
+      <button id="copy" type="button" data-i18n="Copy URL">Copy URL</button>
+      <span class="muted" id="copy-status" role="status"></span>
+    </section>
+    <section class="panel" aria-labelledby="services-title">
+      <div class="panel-head"><h2 id="services-title" data-i18n="Services">Services</h2><button class="open-system" type="button" data-i18n="Service settings">Service settings</button></div>
+      <div id="connection-services" class="models" role="status"></div>
+    </section>
+    <section class="panel secure-panel" aria-labelledby="secure-title">
+      <div class="panel-head"><h2 id="secure-title" data-i18n="Device connections">Device connections</h2><button type="button" class="open-guide" data-guide="devices" data-i18n="Add a device">Add a device</button></div>
+      <p class="muted" data-i18n="Remote devices can use HTTPS with a device key through Tailscale Serve.">Remote devices can use HTTPS with a device key through Tailscale Serve.</p>
+      <div id="connection-devices" class="models"></div>
+    </section>
+    <section class="panel" aria-labelledby="client-model-title">
+      <div class="panel-head"><h2 id="client-model-title" data-i18n="Client model ID">Client model ID</h2><button type="button" class="open-guide" data-guide="clients" data-i18n="Configure a client">Configure a client</button></div>
+      <label for="client-model" data-i18n="Choose the model to configure in OpenCode">Choose the model to configure in OpenCode</label>
+      <select id="client-model" disabled><option value="" data-i18n="Select a model">Select a model</option></select>
+      <div class="actions">
+        <button id="export-opencode" type="button" disabled data-i18n="Copy OpenCode configuration">Copy OpenCode configuration</button>
+        <button id="copy-model" type="button" disabled data-i18n="Copy model ID">Copy model ID</button>
+        <span class="muted" id="copy-model-status" role="status"></span>
+      </div>
+    </section>
+    </div>
+    <div id="settings" role="tabpanel" aria-labelledby="tab-settings" tabindex="0" hidden>
+      <div class="panel-head settings-head"><h1 data-i18n="Settings">Settings</h1><button type="button" class="open-guide" data-guide="start" data-i18n="Quick start">Quick start</button></div>
+      <div class="actions settings-nav" aria-label="Settings" data-i18n-label="Settings">
+        <button id="settings-main" type="button" aria-pressed="true" data-i18n="General">General</button>
+        <button id="settings-system" type="button" aria-controls="system-settings" aria-pressed="false" data-i18n="Services and startup">Services and startup</button>
+      </div>
+      <div id="system-settings" hidden>
+        <section class="panel preferences">
+          <h2 data-i18n="Local model engine">Local model engine</h2>
+          <label for="engine-select" data-i18n="Provider on this device">Provider on this device</label>
+          <select id="engine-select" disabled>
+            <option value="ollama">Ollama</option>
+            <option value="lmstudio">LM Studio</option>
+          </select>
+          <p class="muted" id="engine-status" role="status"></p>
+        </section>
+        <section class="panel" aria-labelledby="startup-title">
+          <h2 id="startup-title" data-i18n="Startup">Startup</h2>
+          <div id="system-startup"></div>
+        </section>
+        <section id="host-power" class="panel preferences" aria-labelledby="host-power-title" hidden>
+          <h2 id="host-power-title" data-i18n="Host power">Питание хоста</h2>
+          <form id="host-power-form">
+            <label for="host-mode" data-i18n="Host mode">Host mode</label>
+            <select id="host-mode">
+              <option value="system" data-i18n="Normal computer operation">Normal computer operation</option>
+              <option value="blank" data-i18n="Screen off, computer awake">Screen off, computer awake</option>
+              <option value="locked" data-i18n="Screen off and locked, computer awake">Screen off and locked, computer awake</option>
+              <option value="lit" data-i18n="Screen on and locked, computer awake">Screen on and locked, computer awake</option>
+              <option value="awake" hidden data-i18n="Previous stay-awake setting">Previous stay-awake setting</option>
+            </select>
+            <div class="settings-grid" id="host-display-timers" hidden>
+              <div>
+                <label id="host-blank-label" for="host-blank" data-i18n="Turn off display after inactivity (seconds)">Turn off display after inactivity (seconds)</label>
+                <input id="host-blank" type="number" min="1" max="86400" step="1" value="300">
+              </div>
+              <div id="host-lock-field" hidden>
+                <label for="host-lock" data-i18n="Lock after the display turns off (seconds)">Lock after the display turns off (seconds)</label>
+                <input id="host-lock" type="number" min="0" max="86400" step="1" value="0">
+              </div>
+            </div>
+            <p id="host-mode-hint" class="muted"></p>
+            <p id="host-unblank-link" hidden><a href="https://extensions.gnome.org/extension/1414/unblank/" data-i18n="Unblank Lock Screen extension">Unblank Lock Screen extension</a></p>
+            <div class="actions">
+              <button id="host-power-save" type="submit" class="primary" data-i18n="Apply host mode">Apply host mode</button>
+              <span id="host-power-result" role="status"></span>
+            </div>
+          </form>
+          <p id="host-awake-status" role="status"></p>
+          <p class="muted" data-i18n="Caffeine can pause the idle display and lock timers. Relay keeps only the computer awake.">Caffeine can pause the idle display and lock timers. Relay keeps only the computer awake.</p>
+        </section>
+      </div>
+      <div id="general-settings">
+      <section class="panel" id="queue-panel" hidden>
+        <h2 data-i18n="Request priorities">Request priorities</h2>
+        <p class="muted" data-i18n="Higher priority requests move ahead in the queue. Active responses keep running.">Higher priority requests move ahead in the queue. Active responses keep running.</p>
+        <form id="queue-form">
+          <div class="settings-grid">
+            <div><label for="queue-parallel" data-i18n="Parallel generations">Parallel generations</label><input id="queue-parallel" name="parallel" type="number" min="1" max="4" required></div>
+            <div><label for="queue-interactive" data-i18n="Interactive clients">Interactive clients</label><select id="queue-interactive" name="interactive"></select></div>
+            <div><label for="queue-standard" data-i18n="Standard clients">Standard clients</label><select id="queue-standard" name="standard"></select></div>
+            <div><label for="queue-background" data-i18n="Background agents">Background agents</label><select id="queue-background" name="background"></select></div>
+          </div>
+          <div class="actions">
+            <button type="submit" class="primary" data-i18n="Save priorities">Save priorities</button>
+            <button type="button" class="open-guide" data-guide="clients" data-i18n="Configure a client">Configure a client</button>
+            <span class="muted" id="queue-message" role="status"></span>
+          </div>
+        </form>
+      </section>
+      <section class="panel">
+        <h2 data-i18n="Language">Language</h2>
+        <label for="interface-language" data-i18n="Interface language">Interface language</label>
+        <select id="interface-language" class="language-select">
+          <option value="ru" lang="ru">Русский</option>
+          <option value="en" lang="en">English</option>
+        </select>
+      </section>
+      <section class="panel">
+        <h2 data-i18n="Updates">Updates</h2>
+        <p id="installed-version"></p>
+        <div class="actions">
+          <button type="button" id="check-update" data-i18n="Check for updates">Check for updates</button>
+          <a id="open-release" href="https://github.com/shintonami/AI_Relay/releases/latest" hidden data-i18n="Open release downloads">Open release downloads</a>
+        </div>
+        <p id="update-status" role="status"></p>
+      </section>
+      <section class="panel preferences">
+        <h2 data-i18n="Appearance">Appearance</h2>
+        <label for="interface-theme" data-i18n="Interface theme">Interface theme</label>
+        <select id="interface-theme">
+          <option value="dark" data-i18n="Dark">Dark</option>
+          <option value="light" data-i18n="Light">Light</option>
+          <option value="system" data-i18n="System">System</option>
+        </select>
+        <label for="interface-scale" data-i18n="Interface scale">Interface scale</label>
+        <div class="scale-control">
+          <input type="range" id="interface-scale" min="75" max="140" step="5" value="100">
+          <output id="scale-value" for="interface-scale"></output>
+          <button type="button" id="scale-reset" data-i18n="Reset scale">Reset scale</button>
+        </div>
+        <label for="glass-level" data-i18n="Panel transparency">Panel transparency</label>
+        <div class="scale-control">
+          <input type="range" id="glass-level" min="0" max="60" step="1" value="24">
+          <output id="glass-value" for="glass-level"></output>
+        </div>
+      </section>
+      <section class="panel preferences">
+        <h2 data-i18n="Monitoring">Monitoring</h2>
+        <label for="sample-period" data-i18n="Refresh interval">Refresh interval</label>
+        <select id="sample-period">
+          <option value="1000" data-i18n="1 second">1 second</option>
+          <option value="2000" data-i18n="2 seconds">2 seconds</option>
+          <option value="5000" data-i18n="5 seconds">5 seconds</option>
+        </select>
+      </section>
+      <section class="panel routing-panel" id="routing-panel" hidden>
+        <h2 data-i18n="Model routing">Model routing</h2>
+        <p class="muted" data-i18n="Use relay-auto in your client to follow this profile.">Use relay-auto in your client to follow this profile.</p>
+        <form id="routing-form">
+          <label for="routing-primary" data-i18n="Primary model">Primary model</label>
+          <select id="routing-primary"></select>
+          <label for="routing-fallback" data-i18n="Fallback model">Fallback model</label>
+          <select id="routing-fallback"></select>
+          <div class="actions">
+            <button type="submit" class="primary" data-i18n="Save routing">Save routing</button>
+            <span id="routing-status" class="muted" role="status"></span>
+          </div>
+        </form>
+      </section>
+      </div>
+    </div>
+  </main>
+  <dialog id="welcome" aria-labelledby="welcome-title">
+    <h2 id="welcome-title">Язык интерфейса / Interface language</h2>
+    <div class="actions">
+      <button type="button" data-language="ru" lang="ru">Русский</button>
+      <button type="button" data-language="en" lang="en">English</button>
+    </div>
+  </dialog>
+  <dialog id="setup-guide" aria-labelledby="guide-title">
+    <div class="panel-head">
+      <h2 id="guide-title" data-i18n="Quick start">Quick start</h2>
+      <button id="guide-close" type="button" data-i18n="Close">Close</button>
+    </div>
+    <div class="actions guide-nav" aria-label="Quick start" data-i18n-label="Quick start">
+      <button type="button" data-guide-section="start" data-i18n="Model server">Model server</button>
+      <button type="button" data-guide-section="devices" data-i18n="Devices">Devices</button>
+      <button type="button" data-guide-section="startup" data-i18n="Startup">Startup</button>
+      <button type="button" data-guide-section="clients" data-i18n="Clients">Clients</button>
+    </div>
+    <section id="guide-start">
+      <h3 data-i18n="Model server">Model server</h3>
+      <p class="muted" data-i18n="Relay sends requests to a model on this computer or on a connected device.">Relay sends requests to a model on this computer or on a connected device.</p>
+      <p id="guide-ollama-status" role="status"></p>
+      <div id="guide-ollama-help" hidden>
+        <p id="guide-ollama-instruction"></p>
+        <pre id="guide-ollama-command" hidden></pre>
+        <a id="guide-ollama-download" class="guide-link" href="https://ollama.com/download" target="_blank" rel="noopener noreferrer" data-i18n="Download Ollama">Download Ollama</a>
+      </div>
+      <details class="guide-details">
+        <summary data-i18n="Where to download models">Where to download models</summary>
+        <ul class="model-resources">
+          <li><a href="https://ollama.com/library">Ollama Library</a>
+            <p class="muted" data-i18n="Choose a local model and copy its tag into ollama pull.">Choose a local model and copy its tag into ollama pull.</p></li>
+          <li><a href="https://huggingface.co/models?library=gguf">Hugging Face · GGUF</a>
+            <p class="muted" data-i18n="Browse GGUF models. Check the publisher, license, and file size before downloading.">Browse GGUF models. Check the publisher, license, and file size before downloading.</p></li>
+          <li><a href="https://lmstudio.ai/docs/app/basics/download-model" data-i18n="LM Studio download guide">LM Studio download guide</a>
+            <p class="muted" data-i18n="Use Discover in LM Studio to search by name or paste a Hugging Face model link.">Use Discover in LM Studio to search by name or paste a Hugging Face model link.</p></li>
+        </ul>
+        <p class="muted" data-i18n="Download the model on the computer that will run it. Then check again or refresh Models in Relay.">Download the model on the computer that will run it. Then check again or refresh Models in Relay.</p>
+      </details>
+      <details class="guide-details">
+        <summary data-i18n="Use LM Studio">Use LM Studio</summary>
+        <ol class="setup-steps">
+          <li><a class="guide-link" href="https://lmstudio.ai/download" target="_blank" rel="noopener noreferrer" data-i18n="Download LM Studio">Download LM Studio</a></li>
+          <li data-i18n="Download a model in LM Studio and start its local server on port 1234. Keep the server on this computer only.">Download a model in LM Studio and start its local server on port 1234. Keep the server on this computer only.</li>
+          <li data-i18n="Select LM Studio in Settings → Services and startup.">Select LM Studio in Settings → Services and startup.</li>
+        </ol>
+        <button class="open-system" type="button" data-i18n="Service settings">Service settings</button>
+      </details>
+      <div class="actions">
+        <button id="guide-check" type="button" data-i18n="Check again">Check again</button>
+        <button type="button" class="open-guide" data-guide="devices" data-i18n="Use another computer">Use another computer</button>
+      </div>
+    </section>
+    <section id="guide-devices" hidden>
+      <p><a href="https://tailscale.com/download" data-i18n="Install Tailscale">Install Tailscale</a></p>
+      <p data-i18n="Connect both devices to the same Tailscale network. Keep Ollama on localhost.">Connect both devices to the same Tailscale network. Keep Ollama on localhost.</p>
+      <div class="settings-grid">
+        <div><label for="guide-source-os" data-i18n="Computer with the models">Computer with the models</label>
+          <select id="guide-source-os"><option value="linux">Linux</option><option value="darwin">macOS</option><option value="windows">Windows</option></select></div>
+        <div><label for="guide-client-os" data-i18n="Computer sending requests">Computer sending requests</label>
+          <select id="guide-client-os"><option value="linux">Linux</option><option value="darwin">macOS</option><option value="windows">Windows</option></select></div>
+      </div>
+      <ol class="setup-steps">
+        <li><strong data-i18n="On the computer with the models">On the computer with the models</strong>
+          <p data-i18n="Install AI Relay, start your local model server, then run this command to locate or create the device key.">Install AI Relay, start your local model server, then run this command to locate or create the device key.</p>
+          <pre id="guide-linux"></pre>
+          <p id="guide-host-restart"></p></li>
+        <li><strong data-i18n="Tailscale Serve">Tailscale Serve</strong>
+          <p id="guide-serve-admin" hidden data-i18n="Open an administrator PowerShell window on Windows.">Open an administrator PowerShell window on Windows.</p>
+          <pre id="guide-serve"></pre>
+          <p data-i18n="If prompted, enable HTTPS and leave Funnel off. Copy the HTTPS address from Serve.">If prompted, enable HTTPS and leave Funnel off. Copy the HTTPS address from Serve.</p></li>
+        <li><strong data-i18n="On the computer sending requests">On the computer sending requests</strong>
+          <p data-i18n="For a new connection, transfer device.key to Downloads through a trusted channel. Run the command, then restart AI Relay.">For a new connection, transfer device.key to Downloads through a trusted channel. Run the command, then restart AI Relay.</p>
+          <label for="guide-host" data-i18n="HTTPS address from Serve">HTTPS address from Serve</label>
+          <input id="guide-host" type="url" placeholder="https://device.tailnet.ts.net" spellcheck="false">
+          <pre id="guide-mac"></pre>
+          <p data-i18n="In Overview, select home and check that its models appear. Send a test request to a home:: model.">In Overview, select home and check that its models appear. Send a test request to a home:: model.</p></li>
+      </ol>
+    </section>
+    <section id="guide-startup" hidden>
+      <h3 data-i18n="Startup">Startup</h3>
+      <div id="guide-startup-options"></div>
+    </section>
+    <section id="guide-clients" hidden>
+      <h3 data-i18n="Choose a client">Choose a client</h3>
+      <p class="muted" data-i18n="You can also try a model directly in Relay under Requests.">You can also try a model directly in Relay under Requests.</p>
+      <label for="guide-client" data-i18n="Client">Client</label>
+      <select id="guide-client">
+        <option value="opencode">OpenCode</option>
+        <option value="openclaw">OpenClaw</option>
+        <option value="hermes">Hermes Agent</option>
+        <option value="deepseek">DeepSeek Harness</option>
+        <option value="cline">Cline</option>
+        <option value="aider">Aider</option>
+        <option value="other" data-i18n="Other OpenAI-compatible client">Other OpenAI-compatible client</option>
+      </select>
+      <div class="settings-grid">
+        <div><label for="guide-url" data-i18n="API base URL">API base URL</label><input id="guide-url" readonly></div>
+        <div><label for="guide-model" data-i18n="Client model ID">Client model ID</label><select id="guide-model" disabled></select></div>
+      </div>
+      <div class="actions">
+        <button id="guide-copy-url" type="button" data-i18n="Copy URL">Copy URL</button>
+        <button id="guide-copy-model" type="button" disabled data-i18n="Copy model ID">Copy model ID</button>
+        <span id="guide-copy-status" role="status"></span>
+      </div>
+      <p id="guide-client-status" role="status"></p>
+      <ol class="setup-steps" data-client-panel="opencode">
+        <li><a class="guide-link" href="https://opencode.ai/download" target="_blank" rel="noopener noreferrer" data-i18n="Download OpenCode">Download OpenCode</a></li>
+        <li>
+          <span data-i18n="Use the exported JSON in ~/.config/opencode/opencode.json for all chats. If the file exists, add providers.relay and keep your other settings.">Use the exported JSON in ~/.config/opencode/opencode.json for all chats. If the file exists, add providers.relay and keep your other settings.</span>
+          <div class="actions"><button id="guide-export" type="button" disabled data-i18n="OpenCode configuration">OpenCode configuration</button></div>
+        </li>
+        <li data-i18n="In OpenCode, open /models and select an AI Relay model by its full name. Keep Relay running.">In OpenCode, open /models and select an AI Relay model by its full name. Keep Relay running.</li>
+      </ol>
+      <ol class="setup-steps" data-client-panel="openclaw" hidden>
+        <li data-i18n="Run openclaw onboard and choose Custom Provider.">Run openclaw onboard and choose Custom Provider.</li>
+        <li data-i18n="Paste the API base URL, select OpenAI compatibility and enter the full model ID.">Paste the API base URL, select OpenAI compatibility and enter the full model ID.</li>
+      </ol>
+      <ol class="setup-steps" data-client-panel="hermes" hidden>
+        <li data-i18n="Run hermes model and choose Custom endpoint.">Run hermes model and choose Custom endpoint.</li>
+        <li data-i18n="Enter the API base URL and the full model ID. Use Chat Completions if asked for an API mode.">Enter the API base URL and the full model ID. Use Chat Completions if asked for an API mode.</li>
+      </ol>
+      <ol class="setup-steps" data-client-panel="deepseek" hidden>
+        <li data-i18n="Open Settings → Models → Add model provider → Custom model API.">Open Settings → Models → Add model provider → Custom model API.</li>
+        <li data-i18n="Set Provider ID to ai-relay and select OpenAI Chat Completions. Paste the API base URL, then fetch models or enter the full model ID.">Set Provider ID to ai-relay and select OpenAI Chat Completions. Paste the API base URL, then fetch models or enter the full model ID.</li>
+      </ol>
+      <ol class="setup-steps" data-client-panel="cline" hidden>
+        <li data-i18n="In Cline settings, choose OpenAI Compatible as the API provider.">In Cline settings, choose OpenAI Compatible as the API provider.</li>
+        <li data-i18n="Set Base URL and Model ID to the values above. Save and select the model.">Set Base URL and Model ID to the values above. Save and select the model.</li>
+      </ol>
+      <ol class="setup-steps" data-client-panel="aider" hidden>
+        <li data-i18n="Set OPENAI_API_BASE to the URL above and OPENAI_API_KEY to local-relay in the terminal where you run Aider.">Set OPENAI_API_BASE to the URL above and OPENAI_API_KEY to local-relay in the terminal where you run Aider.</li>
+        <li data-i18n="Run aider --model openai/&lt;model-id&gt;, replacing &lt;model-id&gt; with the full ID above.">Run aider --model openai/&lt;model-id&gt;, replacing &lt;model-id&gt; with the full ID above.</li>
+      </ol>
+      <ol class="setup-steps" data-client-panel="other" hidden>
+        <li data-i18n="Select a custom OpenAI-compatible provider that uses Chat Completions.">Select a custom OpenAI-compatible provider that uses Chat Completions.</li>
+        <li data-i18n="Paste the API base URL and the full model ID, then send a test message.">Paste the API base URL and the full model ID, then send a test message.</li>
+      </ol>
+      <p id="guide-client-key" class="muted" hidden data-i18n="If the client requires an API key, enter local-relay as a placeholder. Run the client and Relay on the same computer.">If the client requires an API key, enter local-relay as a placeholder. Run the client and Relay on the same computer.</p>
+      <button id="guide-try" type="button" disabled data-i18n="Try a model in Relay">Try a model in Relay</button>
+    </section>
+    <div class="actions">
+      <button id="guide-back" type="button" data-i18n="Back">Back</button>
+      <button id="guide-next" type="button" class="primary" data-i18n="Next">Next</button>
+    </div>
+  </dialog>
+  <template id="startup-template">
+    <p class="muted" data-i18n="Start Relay automatically when you sign in on this computer.">Start Relay automatically when you sign in on this computer.</p>
+    <label class="check"><input type="checkbox" class="switch" role="switch" data-startup="relay" disabled><span data-i18n="Start Relay at login">Start Relay at login</span></label>
+    <label class="check" data-startup-mac hidden><input type="checkbox" class="switch" role="switch" data-startup="companions"><span data-i18n="Open the model engine and Tailscale with Relay">Open the model engine and Tailscale with Relay</span></label>
+    <p data-startup-mac class="muted" hidden data-i18n="Keep Tailscale signed in. For LM Studio, also enable its own server at login.">Keep Tailscale signed in. For LM Studio, also enable its own server at login.</p>
+    <p data-startup-status class="muted" role="status"></p>
+    <div data-startup-linux hidden>
+      <p class="muted" data-i18n="Fedora system services can start before login. Run the command on this computer as an administrator.">Fedora system services can start before login. Run the command on this computer as an administrator.</p>
+      <pre data-dependency-command></pre>
+      <p class="muted" data-startup-lmstudio hidden data-i18n="For LM Studio, configure the llmster system service before enabling it.">For LM Studio, configure the llmster system service before enabling it.</p>
+      <a class="guide-link" data-startup-lmstudio hidden href="https://lmstudio.ai/docs/developer/core/headless_llmster" data-i18n="LM Studio startup guide">LM Studio startup guide</a>
+    </div>
+  </template>
+  <dialog id="opencode-export" aria-labelledby="export-title">
+    <h2 id="export-title" data-i18n="OpenCode configuration">OpenCode configuration</h2>
+    <textarea id="opencode-json" rows="12" readonly aria-label="JSON"></textarea>
+    <div class="actions">
+      <button id="copy-opencode-json" type="button" class="primary" data-i18n="Copy JSON">Copy JSON</button>
+      <button id="close-opencode-export" type="button" data-i18n="Close">Close</button>
+      <span id="opencode-copy-status" role="status"></span>
+    </div>
+  </dialog>
+</body>
+</html>

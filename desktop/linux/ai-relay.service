@@ -1,0 +1,11 @@
+[Unit]
+Description=AI Relay
+
+[Service]
+Type=exec
+ExecStart=%h/.local/lib/ai-relay/start-relay
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
