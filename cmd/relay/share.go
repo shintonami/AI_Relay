@@ -100,12 +100,20 @@ func parseKey(file *os.File) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	key := strings.TrimSpace(string(data))
+	key, err := validateKey(string(data))
+	if err != nil {
+		return "", fmt.Errorf("key file %s: %w", file.Name(), err)
+	}
+	return key, nil
+}
+
+func validateKey(data string) (string, error) {
+	key := strings.TrimSpace(data)
 	if len(key) != 64 || len(data) >= 128 {
-		return "", fmt.Errorf("key file %s must contain a 64-digit hex key", file.Name())
+		return "", errors.New("expected a 64-digit hex key")
 	}
 	if _, err := hex.DecodeString(key); err != nil {
-		return "", fmt.Errorf("key file %s must contain a 64-digit hex key", file.Name())
+		return "", errors.New("expected a 64-digit hex key")
 	}
 	return key, nil
 }

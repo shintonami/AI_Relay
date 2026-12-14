@@ -8,3 +8,4 @@ Icon=dev.ai_relay.desktop
 Terminal=false
 Categories=Network;
 StartupNotify=true
+StartupWMClass=dev.ai_relay

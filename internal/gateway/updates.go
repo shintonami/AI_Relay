@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -12,6 +13,8 @@ import (
 )
 
 const releasePage = "https://github.com/shintonami/AI_Relay/releases"
+
+var releaseDigest = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 
 var releaseClient = http.Client{
 	Timeout: 8 * time.Second,
@@ -23,7 +26,8 @@ var releaseClient = http.Client{
 type releaseInfo struct {
 	Tag    string `json:"tag_name"`
 	Assets []struct {
-		Name string `json:"name"`
+		Name   string `json:"name"`
+		Digest string `json:"digest"`
 	} `json:"assets"`
 }
 
@@ -52,7 +56,7 @@ func newerVersion(current, latest [3]uint64) bool {
 	return false
 }
 
-// WithUpdateCheck queries the public release metadata only on user request.
+// WithUpdateCheck lets the local dashboard check public release metadata.
 func WithUpdateCheck(next http.Handler, version string) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/version", loopbackControl(func(w http.ResponseWriter, _ *http.Request) {
@@ -88,6 +92,7 @@ func WithUpdateCheck(next http.Handler, version string) http.Handler {
 		newer := newerVersion(current, latest)
 		link := fmt.Sprintf("%s/tag/%s", releasePage, release.Tag)
 		var filename string
+		var installable bool
 		switch runtime.GOOS {
 		case "linux":
 			filename = fmt.Sprintf("ai-relay-linux-%s-%s.tar.gz", runtime.GOARCH, release.Tag)
@@ -99,11 +104,15 @@ func WithUpdateCheck(next http.Handler, version string) http.Handler {
 		for _, asset := range release.Assets {
 			if filename != "" && asset.Name == filename {
 				link = fmt.Sprintf("%s/download/%s/%s", releasePage, release.Tag, filename)
+				installable = runtime.GOOS == "linux" && releaseDigest.MatchString(asset.Digest)
 				break
 			}
 		}
 		w.Header().Set("Cache-Control", "no-store")
-		writeJSON(w, http.StatusOK, map[string]any{"latest": release.Tag, "available": newer, "url": link})
+		writeJSON(w, http.StatusOK, map[string]any{
+			"installed": version, "latest": release.Tag, "available": newer,
+			"ahead": newerVersion(latest, current), "url": link, "installable": installable,
+		})
 	}))
 	mux.Handle("/", next)
 	return mux

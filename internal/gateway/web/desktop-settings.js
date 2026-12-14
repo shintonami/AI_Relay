@@ -198,27 +198,3 @@ refreshDesktopSettings();
 setInterval(() => {
   if (!byId("connection").hidden) refreshDesktopSettings();
 }, 10000);
-
-const updateButton = byId("check-update");
-const updateStatus = byId("update-status");
-fetch("/api/version", { headers: controls }).then(response => response.json()).then(({ version }) => {
-  byId("installed-version").textContent = "AI Relay " + version;
-}).catch(() => {});
-
-updateButton.addEventListener("click", async () => {
-  updateButton.disabled = true;
-  byId("open-release").hidden = true;
-  say(updateStatus, "Checking for updates…");
-  try {
-    const response = await fetch("/api/update-check", { method: "POST", headers: controls, signal: AbortSignal.timeout(9000) });
-    if (!response.ok) throw new Error();
-    const update = await response.json();
-    say(updateStatus, update.available ? "Version {version} is available." : "You have the latest version.", { version: update.latest });
-    byId("open-release").href = update.url;
-    byId("open-release").hidden = !update.available;
-  } catch {
-    say(updateStatus, "Could not check for updates. Try again later.");
-  } finally {
-    updateButton.disabled = false;
-  }
-});

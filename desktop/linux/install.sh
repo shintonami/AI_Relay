@@ -41,6 +41,7 @@ trap 'rm -f "$temporary"' EXIT
 install -m 755 relay "$temporary"
 mv -f "$temporary" "$app/relay"
 install -m 755 desktop.py start-relay "$app"
+install -m 644 relay_update.py "$app"
 install -m 644 ai-relay.service "$units/ai-relay.service"
 install -m 644 ai-relay.desktop "$entries/dev.ai_relay.desktop"
 install -m 644 dev.ai_relay.desktop.svg "$icons/dev.ai_relay.desktop.svg"

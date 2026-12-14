@@ -8,10 +8,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
-	"time"
 )
-
-const maxDelay = 24 * 60 * 60
 
 type setting struct{ schema, key string }
 
@@ -21,21 +18,28 @@ var (
 	lockScreen = setting{"org.gnome.desktop.screensaver", "lock-enabled"}
 )
 
-func (c *Controller) Display(ctx context.Context) (*Display, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.readDisplay(ctx)
+func configurePlatform(c *Controller) {
+	c.acquire = acquireInhibitor
+	c.readDisplay = readDisplay
+	c.applyDisplay = func(ctx context.Context, current, wanted Display) error {
+		return updateDisplay(ctx, current, wanted, gsettingsWrite)
+	}
+	c.readSleep = readGnomeSleep
+	c.applySleep = applyGnomeSleep
 }
 
-func readDisplay(ctx context.Context) (*Display, error) {
+func checkGnomeSession(ctx context.Context) error {
 	session, err := exec.CommandContext(ctx, "/usr/bin/loginctl", "show-user", strconv.Itoa(os.Getuid()), "-p", "Display", "--value").Output()
 	if err != nil || len(strings.TrimSpace(string(session))) == 0 {
-		return nil, errors.New("local graphical session unavailable")
+		if isGnomeSession(ctx, "") {
+			return nil
+		}
+		return ErrUnsupported
 	}
 	info, err := exec.CommandContext(ctx, "/usr/bin/loginctl", "show-session", strings.TrimSpace(string(session)),
 		"-p", "Desktop", "-p", "Type", "-p", "Remote").Output()
 	if err != nil {
-		return nil, err
+		return err
 	}
 	properties := make(map[string]string)
 	for _, entry := range strings.Split(strings.TrimSpace(string(info)), "\n") {
@@ -45,8 +49,15 @@ func readDisplay(ctx context.Context) (*Display, error) {
 	}
 	desktop := strings.ToLower(properties["Desktop"])
 	if properties["Remote"] != "no" || (properties["Type"] != "wayland" && properties["Type"] != "x11") ||
-		!strings.Contains(desktop, "gnome") {
-		return nil, errors.New("local GNOME session unavailable")
+		!isGnomeSession(ctx, desktop) {
+		return errors.New("local GNOME session unavailable")
+	}
+	return nil
+}
+
+func readDisplay(ctx context.Context) (*Display, error) {
+	if err := checkGnomeSession(ctx); err != nil {
+		return nil, err
 	}
 	blank, err := getDelay(ctx, blankDelay)
 	if err != nil {
@@ -63,6 +74,19 @@ func readDisplay(ctx context.Context) (*Display, error) {
 	display := &Display{BlankSeconds: blank, LockSeconds: lock, LockEnabled: enabled == "true"}
 	display.UnblankEnabled, display.UnblankReady = unblankState(ctx)
 	return display, nil
+}
+
+func isGnomeSession(ctx context.Context, desktop string) bool {
+	if strings.Contains(desktop, "gnome") {
+		return true
+	}
+	// Some display managers omit Desktop or use a vendor session name.
+	cmd := exec.CommandContext(ctx, "/usr/bin/gdbus", "call", "--session",
+		"--dest", "org.freedesktop.DBus", "--object-path", "/org/freedesktop/DBus",
+		"--method", "org.freedesktop.DBus.NameHasOwner", "org.gnome.Shell")
+	cmd.Env = gnomeEnvironment()
+	out, err := cmd.Output()
+	return err == nil && strings.TrimSpace(string(out)) == "(true,)"
 }
 
 func unblankState(ctx context.Context) (enabled, ready bool) {
@@ -101,16 +125,21 @@ func unblankState(ctx context.Context) (enabled, ready bool) {
 
 type writeSetting func(context.Context, setting, string) error
 
+type settingChange struct {
+	setting setting
+	old     string
+	value   string
+}
+
 func updateDisplay(ctx context.Context, current, wanted Display, write writeSetting) error {
-	changes := []struct {
-		setting setting
-		old     string
-		value   string
-	}{
+	return writeGnomeSettings(ctx, write, []settingChange{
 		{lockScreen, strconv.FormatBool(current.LockEnabled), strconv.FormatBool(wanted.LockEnabled)},
 		{lockDelay, durationValue(current.LockSeconds), durationValue(wanted.LockSeconds)},
 		{blankDelay, durationValue(current.BlankSeconds), durationValue(wanted.BlankSeconds)},
-	}
+	})
+}
+
+func writeGnomeSettings(ctx context.Context, write writeSetting, changes []settingChange) error {
 	for i, change := range changes {
 		if change.old == change.value {
 			continue
@@ -178,6 +207,53 @@ func gnomeEnvironment() []string {
 		"GSETTINGS_BACKEND=dconf")
 }
 
-func rollbackContext() (context.Context, context.CancelFunc) {
-	return context.WithTimeout(context.Background(), 3*time.Second)
+const powerSchema = "org.gnome.settings-daemon.plugins.power"
+
+var (
+	acTimeout      = setting{powerSchema, "sleep-inactive-ac-timeout"}
+	acAction       = setting{powerSchema, "sleep-inactive-ac-type"}
+	batteryTimeout = setting{powerSchema, "sleep-inactive-battery-timeout"}
+	batteryAction  = setting{powerSchema, "sleep-inactive-battery-type"}
+)
+
+func readGnomeSleep(ctx context.Context) (*SleepSettings, error) {
+	if err := checkGnomeSession(ctx); err != nil {
+		return nil, err
+	}
+	ac, err := readSleepTimeout(ctx, acTimeout)
+	if err != nil {
+		return nil, err
+	}
+	battery, err := readSleepTimeout(ctx, batteryTimeout)
+	if err != nil {
+		return nil, err
+	}
+	plugged, err := acAction.run(ctx, "get")
+	if err != nil {
+		return nil, err
+	}
+	unplugged, err := batteryAction.run(ctx, "get")
+	if err != nil {
+		return nil, err
+	}
+	return &SleepSettings{ACSeconds: ac, BatterySeconds: battery,
+		ACAction: strings.Trim(plugged, "'"), BatteryAction: strings.Trim(unplugged, "'")}, nil
+}
+
+func readSleepTimeout(ctx context.Context, key setting) (uint32, error) {
+	value, err := key.run(ctx, "get")
+	if err != nil {
+		return 0, err
+	}
+	seconds, err := strconv.ParseUint(value, 10, 32)
+	return uint32(seconds), err
+}
+
+func applyGnomeSleep(ctx context.Context, from, to SleepSettings) error {
+	return writeGnomeSettings(ctx, gsettingsWrite, []settingChange{
+		{acTimeout, strconv.FormatUint(uint64(from.ACSeconds), 10), strconv.FormatUint(uint64(to.ACSeconds), 10)},
+		{batteryTimeout, strconv.FormatUint(uint64(from.BatterySeconds), 10), strconv.FormatUint(uint64(to.BatterySeconds), 10)},
+		{acAction, "'" + from.ACAction + "'", "'" + to.ACAction + "'"},
+		{batteryAction, "'" + from.BatteryAction + "'", "'" + to.BatteryAction + "'"},
+	})
 }

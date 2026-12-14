@@ -18,11 +18,16 @@ func (p *testHostPower) State() hostpower.State { return p.state }
 func (p *testHostPower) Display(context.Context) (*hostpower.Display, error) {
 	return nil, nil
 }
-func (p *testHostPower) SetMode(_ context.Context, mode hostpower.Mode, blank, _ uint32) error {
+func (p *testHostPower) Sleep(context.Context) (*hostpower.SleepSettings, error) {
+	return nil, nil
+}
+func (p *testHostPower) Apply(_ context.Context, choice hostpower.Options) error {
+	mode, blank := choice.Mode, *choice.BlankSeconds
 	if mode != hostpower.System && blank == 0 {
 		return hostpower.ErrInvalidMode
 	}
 	p.state.Mode = mode
+	p.state.SleepMode = choice.SleepMode
 	return nil
 }
 

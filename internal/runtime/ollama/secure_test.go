@@ -17,6 +17,8 @@ func TestSecurePeerTLS(t *testing.T) {
 			t.Error("missing peer authorization")
 		}
 		switch r.URL.Path {
+		case "/healthz":
+			_, _ = io.WriteString(w, `{"status":"ok"}`)
 		case "/v1/models":
 			_, _ = io.WriteString(w, `{"object":"list","data":[]}`)
 		case "/api/metrics":
@@ -45,6 +47,9 @@ func TestSecurePeerTLS(t *testing.T) {
 	transport := peer.http.Transport.(*http.Transport).Clone()
 	transport.TLSClientConfig.RootCAs = certs
 	peer.http.Transport = transport
+	if err := peer.CheckConnection(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := peer.ListModels(t.Context()); err != nil {
 		t.Fatal(err)
 	}

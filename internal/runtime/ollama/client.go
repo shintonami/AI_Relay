@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/tls"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -83,6 +84,31 @@ func (c *Client) Endpoint() string {
 
 func (c *Client) AuthenticatedHTTPS() bool {
 	return c.key != ""
+}
+
+var ErrPeerUnauthorized = errors.New("the device rejected the Relay key")
+
+// CheckConnection validates the Serve relay and key without loading a model.
+func (c *Client) CheckConnection(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/healthz", nil)
+	if err != nil {
+		return err
+	}
+	resp, err := c.do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusUnauthorized {
+		return ErrPeerUnauthorized
+	}
+	payload, err := io.ReadAll(io.LimitReader(resp.Body, 128))
+	if err != nil || resp.StatusCode != http.StatusOK || strings.TrimSpace(string(payload)) != `{"status":"ok"}` {
+		return errors.New("the device did not return a Relay health response")
+	}
+	return nil
 }
 
 func (c *Client) do(req *http.Request) (*http.Response, error) {

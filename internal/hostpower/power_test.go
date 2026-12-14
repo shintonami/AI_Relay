@@ -1,3 +1,5 @@
+//go:build linux
+
 package hostpower
 
 import (
@@ -21,7 +23,7 @@ func preparePower(t *testing.T, display *Display) *Controller {
 		snapshot := *display
 		return &snapshot, nil
 	}
-	power.writeDisplay = func(_ context.Context, key setting, value string) error {
+	writeDisplay := func(_ context.Context, key setting, value string) error {
 		seconds, _ := strconv.Atoi(strings.TrimPrefix(value, "uint32 "))
 		switch key {
 		case lockScreen:
@@ -33,7 +35,18 @@ func preparePower(t *testing.T, display *Display) *Controller {
 		}
 		return nil
 	}
+	power.applyDisplay = func(ctx context.Context, current, wanted Display) error {
+		return updateDisplay(ctx, current, wanted, writeDisplay)
+	}
 	return power
+}
+
+func applyTestMode(ctx context.Context, power *Controller, mode Mode, blank, lock uint32) error {
+	sleep := SleepAwake
+	if mode == System {
+		sleep = SleepSystem
+	}
+	return power.Apply(ctx, Options{Mode: mode, BlankSeconds: &blank, LockSeconds: &lock, SleepMode: sleep})
 }
 
 func TestModeReleasesInhibitorAndRestoresDisplay(t *testing.T) {
@@ -51,13 +64,13 @@ func TestModeReleasesInhibitorAndRestoresDisplay(t *testing.T) {
 		attempts++
 		return &inhibitor{input: writer, done: make(chan struct{})}, nil
 	}
-	if err := power.SetMode(t.Context(), Blank, 120, 0); err != nil {
+	if err := applyTestMode(t.Context(), power, Blank, 120, 0); err != nil {
 		t.Fatal(err)
 	}
 	if display.LockEnabled || display.BlankSeconds != 120 {
 		t.Fatalf("unexpected display in blank mode: %+v", display)
 	}
-	if err := power.SetMode(t.Context(), Locked, 60, 10); err != nil {
+	if err := applyTestMode(t.Context(), power, Locked, 60, 10); err != nil {
 		t.Fatal(err)
 	}
 	if !display.LockEnabled || display.LockSeconds != 10 || attempts != 1 {
@@ -65,7 +78,7 @@ func TestModeReleasesInhibitorAndRestoresDisplay(t *testing.T) {
 	}
 	// Check that a later change made outside Relay survives restoring the system mode.
 	display.LockSeconds = 20
-	if err := power.SetMode(t.Context(), System, 0, 0); err != nil {
+	if err := applyTestMode(t.Context(), power, System, 0, 0); err != nil {
 		t.Fatal(err)
 	}
 	if want := (Display{BlankSeconds: 300, LockSeconds: 20, LockEnabled: true}); display != want {
@@ -75,7 +88,7 @@ func TestModeReleasesInhibitorAndRestoresDisplay(t *testing.T) {
 	if n, err := reader.Read(byteRead[:]); n != 0 || !errors.Is(err, io.EOF) {
 		t.Fatalf("inhibitor still held: read %d bytes, err %v", n, err)
 	}
-	if state := power.State(); state != (State{Mode: System}) {
+	if state := power.State(); state != (State{Platform: "linux", Mode: System, SleepMode: SleepSystem}) {
 		t.Fatalf("unexpected state after disabling: %+v", state)
 	}
 }
@@ -91,14 +104,14 @@ func TestLitModeRequiresUnblank(t *testing.T) {
 		t.Cleanup(func() { reader.Close(); writer.Close() })
 		return &inhibitor{input: writer, done: make(chan struct{})}, nil
 	}
-	if err := power.SetMode(t.Context(), Lit, 60, 0); !errors.Is(err, ErrUnblank) {
+	if err := applyTestMode(t.Context(), power, Lit, 60, 0); !errors.Is(err, ErrUnblank) {
 		t.Fatalf("got %v, want missing Unblank error", err)
 	}
-	if state := power.State(); state != (State{Mode: System}) {
+	if state := power.State(); state != (State{Platform: "linux", Mode: System, SleepMode: SleepSystem}) {
 		t.Fatalf("unexpected state: %+v", state)
 	}
 	display.UnblankEnabled, display.UnblankReady = true, true
-	if err := power.SetMode(t.Context(), Lit, 60, 0); err != nil {
+	if err := applyTestMode(t.Context(), power, Lit, 60, 0); err != nil {
 		t.Fatal(err)
 	}
 	if !display.LockEnabled || display.LockSeconds != 0 || display.BlankSeconds != 60 {

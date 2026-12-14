@@ -17,7 +17,7 @@ import (
 	"github.com/shintonami/AI_Relay/internal/runtime/ollama"
 )
 
-const version = "1.0.0"
+const version = "1.0.2"
 
 func main() {
 	if len(os.Args) == 2 && os.Args[1] == "--version" {
@@ -78,25 +78,10 @@ func main() {
 			log.Fatal(err)
 		}
 	}
-	if *desktop {
-		configured, err := knownDevices(configDir)
-		if err != nil {
-			log.Fatal(err)
-		}
-		explicit := make(map[string]bool)
-		for _, value := range secureNodes {
-			name, _, _ := strings.Cut(value, "=")
-			explicit[name] = true
-		}
-		for name, address := range configured {
-			if !explicit[name] {
-				secureNodes = append(secureNodes, name+"="+address)
-			}
-		}
-	}
 	if engineURL != "" && *engine == "" {
 		*engine = "ollama"
 	}
+	launched := make(map[string]string)
 	for _, value := range secureNodes {
 		name, address, ok := strings.Cut(value, "=")
 		if !ok || !validDeviceName(name) {
@@ -114,6 +99,7 @@ func main() {
 			log.Fatalf("node %q: %v", name, err)
 		}
 		peers[name] = peer
+		launched[name] = address
 	}
 
 	if engineURL != "" && (*sharePort != 0 || *engine == "lmstudio") {
@@ -127,6 +113,36 @@ func main() {
 		log.Fatal(err)
 	}
 	router := relayruntime.NewRouter(backend, peers)
+	if *desktop {
+		configured, err := knownDevices(configDir)
+		if err != nil {
+			log.Fatal(err)
+		}
+		labels, err := loadDeviceValues(configDir, deviceLabelsFile)
+		if err != nil {
+			log.Fatal(err)
+		}
+		for id := range launched {
+			router.SetPeerLabel(id, labels[id])
+		}
+		for id, address := range configured {
+			if !validDeviceName(id) {
+				log.Fatal("invalid saved device ID")
+			}
+			if launched[id] != "" {
+				continue
+			}
+			key, err := readKey(filepath.Join(*peerKeys, id+".key"))
+			if err != nil {
+				log.Fatalf("node %q: %v", id, err)
+			}
+			peer, err := ollama.NewSecurePeerClient(address, key)
+			if err != nil {
+				log.Fatalf("node %q: %v", id, err)
+			}
+			router.SetPeer(id, peer, labels[id])
+		}
+	}
 	if err := router.LoadRouting(filepath.Join(configDir, "routing.json")); err != nil {
 		log.Fatalf("load routing profile: %v", err)
 	}
@@ -137,7 +153,12 @@ func main() {
 	handler := gateway.NewScheduledHandler(router, queue, "ollama")
 	handler = gateway.WithDesktopSettings(handler, backend, *desktop, *sharePort)
 	handler = gateway.WithUpdateCheck(handler, version)
-	if *desktop && runtime.GOOS == "linux" {
+	if *desktop {
+		handler = gateway.WithDeviceManagement(handler, deviceManager{
+			dir: configDir, keys: *peerKeys, router: router, launched: launched,
+		})
+	}
+	if *desktop && (runtime.GOOS == "linux" || runtime.GOOS == "darwin" || runtime.GOOS == "windows") {
 		power, err := hostpower.Open(configDir)
 		if err != nil {
 			log.Printf("load host power settings: %v", err)

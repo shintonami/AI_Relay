@@ -22,8 +22,8 @@ AI Relay — настольное приложение для доступа к 
 ### Первый запуск
 
 1. Запусти **Ollama** или локальный сервер **LM Studio** на компьютере с моделями. Проверь модель через **Запросы**.
-2. Если работаешь с другого компьютера, подключи оба устройства к одной сети Tailscale. В **Быстрый старт → Устройства** выбери ОС хоста и клиента и выполни команды мастера. Для домашней Fedora и Mac есть [отдельный пример](docs/secure-connection.md#русский).
-3. В **Подключение** скопируй локальный адрес API и конфигурацию OpenCode. Проверь удалённую модель по полному ID, например `home::qwen3-coder:30b`.
+2. Если работаешь с другого компьютера, подключи оба устройства к одной сети Tailscale. В мастере **Быстрый старт → Устройства** подготовь хост. На клиенте открой **Подключение → Добавить устройство** и укажи имя, адрес Serve и файл ключа. Для домашней Fedora и Mac есть [отдельный пример](docs/secure-connection.md#русский).
+3. В **Подключение** скопируй локальный адрес API и конфигурацию OpenCode. Проверь удалённую модель по полному ID, например `fedora::qwen3-coder:30b`. В списке устройств можно переименовать подпись, сохранив прежние ID моделей для OpenCode.
 
 ### Возможности
 
@@ -31,13 +31,13 @@ AI Relay — настольное приложение для доступа к 
 - Потоковые ответы, отмена генерации, история мини-чата за текущий сеанс и скорость в токенах в секунду.
 - Графики доступных показателей CPU, RAM, GPU и видеопамяти, приоритеты интерактивных и фоновых запросов.
 - Выбор основной и резервной модели через `relay-auto`, если включена маршрутизация.
-- Русский и английский интерфейс, темы и масштаб, режимы питания хоста в Fedora GNOME.
+- Русский и английский интерфейс, темы и масштаб, настройки питания хоста в Linux GNOME, macOS и Windows.
 
 ### Подключение и обновления
 
 Локальный API и управление доступны на localhost. Удалённый доступ к генерации требует приватной сети Tailscale, HTTPS через Serve и ключ устройства. Храни файл ключа у владельца устройства. В OpenCode используется адрес локального Relay, ключ устройства хранит сам Relay. [Как устроено соединение](docs/secure-connection.md#русский)
 
-В **Настройки → Обновления** можно проверить версию и открыть нужный пакет на GitHub. После скачивания запусти установщик или замени приложение в «Программах». В релизе есть файл контрольных сумм `SHA256SUMS.txt`.
+Relay показывает уведомление, когда в GitHub появляется новая версия. В **Настройки → Обновления** можно отключить автоматическую проверку или проверить версию вручную. В установленном Relay для Linux доступна установка обновления из приложения, если для релиза есть проверяемый пакет. Для ручного обновления запусти скачанный установщик или замени приложение в «Программах». В релизе есть файл контрольных сумм `SHA256SUMS.txt`.
 
 ## English
 
@@ -56,8 +56,8 @@ Choose a package from [GitHub Releases](https://github.com/shintonami/AI_Relay/r
 ### First run
 
 1. Start **Ollama** or the **LM Studio** local server on the computer with the models. Try a model in **Requests**.
-2. To use it from another computer, connect both devices to the same Tailscale network. Open **Quick start → Devices**, select the host and client operating systems, and follow the generated commands. See the [Fedora host and Mac client example](docs/secure-connection.md#english).
-3. In **Connection**, copy the local API address and the OpenCode configuration. Select the full model ID, such as `home::qwen3-coder:30b`.
+2. To use it from another computer, connect both devices to the same Tailscale network. Prepare the host in **Quick start → Devices**. On the client, open **Connection → Add a device** and enter its name, Serve address, and key file. See the [Fedora host and Mac client example](docs/secure-connection.md#english).
+3. In **Connection**, copy the local API address and the OpenCode configuration. Select the full model ID, such as `fedora::qwen3-coder:30b`. Rename a device in Connection to change its display name while keeping its model IDs stable.
 
 ### Features
 
@@ -65,13 +65,13 @@ Choose a package from [GitHub Releases](https://github.com/shintonami/AI_Relay/r
 - Streaming, cancellation, session chat history, and generation speed in tokens per second.
 - Available CPU, RAM, GPU, and VRAM charts, and priorities for interactive and background requests.
 - Primary and fallback model routing via `relay-auto` when configured.
-- English and Russian interfaces, themes, scaling, and host power profiles on Fedora GNOME.
+- English and Russian interfaces, themes, scaling, and host power settings on Linux GNOME, macOS, and Windows.
 
 ### Connections and updates
 
 The local API and management interface listen on localhost. Remote inference uses your private Tailscale network, HTTPS via Serve, and a device key. OpenCode connects to the local Relay, which stores the device key. [Connection details](docs/secure-connection.md#english)
 
-Use **Settings → Updates** to check the latest release and open the correct GitHub download. Run the downloaded installer or replace the macOS app. Releases include `SHA256SUMS.txt`.
+Relay shows a notice when a new release is available. Use **Settings → Updates** to turn off automatic checks or check manually. Installed Linux builds can install updates in the app when a verified release package is available. For manual updates, run the downloaded installer or replace the macOS app. Releases include `SHA256SUMS.txt`.
 
 ## Сборка / Build
 

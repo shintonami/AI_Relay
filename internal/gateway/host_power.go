@@ -14,7 +14,8 @@ import (
 type hostPowerControls interface {
 	State() hostpower.State
 	Display(context.Context) (*hostpower.Display, error)
-	SetMode(context.Context, hostpower.Mode, uint32, uint32) error
+	Sleep(context.Context) (*hostpower.SleepSettings, error)
+	Apply(context.Context, hostpower.Options) error
 }
 
 // WithHostPower adds local controls outside the device sharing handler.
@@ -25,26 +26,39 @@ func WithHostPower(next http.Handler, power hostPowerControls) http.Handler {
 		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 		defer cancel()
 		state.Display, _ = power.Display(ctx)
+		state.Sleep, _ = power.Sleep(ctx)
 		w.Header().Set("Cache-Control", "no-store")
 		writeJSON(w, http.StatusOK, state)
 	}))
 	mux.HandleFunc("PUT /api/host-power", loopbackControl(func(w http.ResponseWriter, r *http.Request) {
-		var choice struct {
-			Mode         hostpower.Mode `json:"mode"`
-			BlankSeconds *uint32        `json:"blank_seconds"`
-			LockSeconds  *uint32        `json:"lock_seconds"`
-		}
+		var choice hostpower.Options
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 512)).Decode(&choice); err != nil ||
 			choice.BlankSeconds == nil || choice.LockSeconds == nil {
 			http.Error(w, "Invalid host power settings", http.StatusBadRequest)
 			return
 		}
-		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+		// Clients before independent sleep controls sent only a display profile.
+		if choice.SleepMode == "" {
+			choice.SleepMode = hostpower.SleepAwake
+			if choice.Mode == hostpower.System {
+				choice.SleepMode = hostpower.SleepSystem
+			}
+		}
+		timeout := 12 * time.Second
+		if power.State().Platform == "darwin" {
+			// The administrator prompt can take longer than a settings write.
+			timeout = 90 * time.Second
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), timeout)
 		defer cancel()
-		if err := power.SetMode(ctx, choice.Mode, *choice.BlankSeconds, *choice.LockSeconds); err != nil {
+		if err := power.Apply(ctx, choice); err != nil {
 			switch {
 			case errors.Is(err, hostpower.ErrInvalidMode):
 				http.Error(w, "invalid_mode", http.StatusBadRequest)
+			case errors.Is(err, hostpower.ErrPowerSource):
+				http.Error(w, "power_plan_changed", http.StatusConflict)
+			case errors.Is(err, hostpower.ErrUnsupported):
+				http.Error(w, "unsupported_desktop", http.StatusConflict)
 			case errors.Is(err, hostpower.ErrUnblank):
 				http.Error(w, "unblank_settings_required", http.StatusConflict)
 			default:

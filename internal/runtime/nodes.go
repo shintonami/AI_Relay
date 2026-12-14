@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"context"
+	"maps"
 	"sort"
 	"strings"
 )
@@ -9,16 +10,20 @@ import (
 type NodeStatus struct {
 	Endpoint  string `json:"endpoint,omitempty"`
 	Name      string `json:"name"`
+	Label     string `json:"label,omitempty"`
 	Models    int    `json:"models"`
 	Reachable bool   `json:"reachable"`
 	Secure    bool   `json:"secure"`
 }
 
 func (r *Router) NodeStatuses(ctx context.Context) []NodeStatus {
-	results := make(chan NodeStatus, len(r.peers)+1)
+	r.peerMu.RLock()
+	peers, labels := maps.Clone(r.peers), maps.Clone(r.labels)
+	r.peerMu.RUnlock()
+	results := make(chan NodeStatus, len(peers)+1)
 	check := func(name string, backend Backend) {
 		list, err := backend.ListModels(ctx)
-		status := NodeStatus{Name: name, Reachable: err == nil}
+		status := NodeStatus{Name: name, Label: labels[name], Reachable: err == nil}
 		if peer, ok := backend.(interface{ AuthenticatedHTTPS() bool }); ok {
 			status.Secure = peer.AuthenticatedHTTPS()
 		}
@@ -33,7 +38,7 @@ func (r *Router) NodeStatuses(ctx context.Context) []NodeStatus {
 		results <- status
 	}
 	go check("local", r.local)
-	for name, backend := range r.peers {
+	for name, backend := range peers {
 		go check(name, backend)
 	}
 	nodes := make([]NodeStatus, 0, cap(results))

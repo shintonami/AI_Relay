@@ -14,8 +14,10 @@ func registerDashboard(mux *http.ServeMux) {
 		"/dashboard.css":       "dashboard.css",
 		"/dashboard.js":        "dashboard.js",
 		"/setup.js":            "setup.js",
+		"/devices.js":          "devices.js",
 		"/desktop-settings.js": "desktop-settings.js",
 		"/host-power.js":       "host-power.js",
+		"/updates.js":          "updates.js",
 		"/i18n.js":             "i18n.js",
 	} {
 		mux.HandleFunc("GET "+path, func(w http.ResponseWriter, r *http.Request) {

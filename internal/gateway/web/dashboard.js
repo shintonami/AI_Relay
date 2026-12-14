@@ -122,7 +122,10 @@ async function refresh() {
       const label = document.createElement("strong");
       label.textContent = item.id;
       const node = document.createElement("small");
-      if (item.id.includes("::")) node.textContent = item.id.split("::")[0];
+      if (item.id.includes("::")) {
+        node.dataset.deviceId = item.id.split("::")[0];
+        node.textContent = deviceTitle(node.dataset.deviceId);
+      }
       else { node.dataset.i18n = "Local"; node.textContent = t("Local"); }
       card.append(label, node);
       card.addEventListener("click", () => {
@@ -307,23 +310,34 @@ const metricsNode = byId("metrics-node");
 let metricsPending = false;
 let knownNodes = [];
 let inventoryModels = [];
-let checkingNodes = false;
+let nodeRequest;
 const samples = new Map();
 
+function deviceTitle(id) {
+  return id === "local" ? t("Local") : knownNodes.find((node) => node.name === id)?.label || id;
+}
+
 async function refreshNodes() {
-  if (checkingNodes) return;
-  checkingNodes = true;
+  nodeRequest?.abort();
+  const request = new AbortController();
+  nodeRequest = request;
+  const timeout = setTimeout(() => request.abort(new Error("Device status timed out")), 7000);
   try {
-    const response = await fetch("/api/nodes", { cache: "no-store", signal: AbortSignal.timeout(7000) });
+    const response = await fetch("/api/nodes", { cache: "no-store", signal: request.signal });
     if (!response.ok) throw new Error();
-    knownNodes = await response.json();
+    const nodes = await response.json();
+    if (nodeRequest !== request) return;
+    knownNodes = nodes;
+    for (const label of byId("models").querySelectorAll("[data-device-id]")) {
+      label.textContent = deviceTitle(label.dataset.deviceId);
+    }
     updateMetricNodes(inventoryModels);
     byId("device-list").replaceChildren(...knownNodes.map((node) => {
       const card = document.createElement("button");
       card.type = "button";
       card.className = "model";
       const name = document.createElement("strong");
-      name.textContent = node.name === "local" ? t("Local") : node.name;
+      name.textContent = deviceTitle(node.name);
       const state = document.createElement("span");
       state.className = "device-state";
       state.dataset.online = String(node.reachable);
@@ -339,7 +353,7 @@ async function refreshNodes() {
       const row = document.createElement("div");
       row.className = "metric device-row";
       const name = document.createElement("strong");
-      name.textContent = node.name === "local" ? t("Local") : node.name;
+      name.textContent = deviceTitle(node.name);
       const mode = document.createElement("small");
       mode.className = "muted";
       mode.textContent = t(node.name === "local" ? "This device" : node.secure ? "HTTPS with device key" : "Trusted network endpoint");
@@ -356,15 +370,32 @@ async function refreshNodes() {
         endpoint.textContent = node.endpoint;
         identity.append(endpoint);
       }
-      row.append(identity, state);
+      const actions = document.createElement("div");
+      actions.className = "device-actions";
+      actions.append(state);
+      if (node.name !== "local" && node.secure) {
+        const id = document.createElement("small");
+        id.className = "muted";
+        id.textContent = t("Client ID: {id}", { id: node.name });
+        identity.append(id);
+        const rename = document.createElement("button");
+        rename.type = "button";
+        rename.textContent = t("Rename");
+        rename.addEventListener("click", () => document.dispatchEvent(new CustomEvent("relay-edit-device", { detail: node })));
+        actions.append(rename);
+      }
+      row.append(identity, actions);
       return row;
     }));
+    document.dispatchEvent(new Event("relay-nodes-updated"));
   } catch {
+    if (nodeRequest !== request) return;
     byId("device-list").textContent = t("Device status unavailable.");
     byId("connection-devices").textContent = t("Device status unavailable.");
 
   } finally {
-    checkingNodes = false;
+    clearTimeout(timeout);
+    if (nodeRequest === request) nodeRequest = undefined;
   }
 }
 
@@ -494,7 +525,7 @@ function updateMetricNodes(models) {
     if (id.includes("::")) nodes.add(id.split("::")[0]);
   }
   if (selected) nodes.add(selected);
-  metricsNode.replaceChildren(...[...nodes].map((node) => (node === "local" ? localizedOption("Local", node) : new Option(node, node))));
+  metricsNode.replaceChildren(...[...nodes].map((node) => (node === "local" ? localizedOption("Local", node) : new Option(deviceTitle(node), node))));
   if (selected && selected !== "local") metricsNode.value = selected;
   else if (!models.some(({ id }) => !id.includes("::")) && nodes.size > 1) metricsNode.selectedIndex = 1;
 }
@@ -589,12 +620,15 @@ function storePreference(key, value) {
 }
 const theme = byId("interface-theme");
 const nativeTheme = window.webkit?.messageHandlers?.relayTheme;
+const windowTheme = window.webkit?.messageHandlers?.relayWindowTheme;
 const systemTheme = matchMedia("(prefers-color-scheme: light)");
 const savedTheme = nativeTheme ? window.relaySavedTheme : loadPreference("theme", "dark");
 theme.value = ["dark", "light", "system"].includes(savedTheme) ? savedTheme : "dark";
 function applyTheme() {
-  document.documentElement.dataset.theme = theme.value === "system" ?
+  const resolvedTheme = theme.value === "system" ?
     (systemTheme.matches ? "light" : "dark") : theme.value;
+  document.documentElement.dataset.theme = resolvedTheme;
+  windowTheme?.postMessage(resolvedTheme);
   renderTrend(metricsNode.value);
 }
 theme.addEventListener("change", () => {

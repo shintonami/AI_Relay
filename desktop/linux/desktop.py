@@ -5,15 +5,49 @@ import re
 import subprocess
 import threading
 import time
+from pathlib import Path
 
 import gi
 
+gi.require_version("Gdk", "4.0")
 gi.require_version("Gtk", "4.0")
 gi.require_version("WebKit", "6.0")
-from gi.repository import Gio, GLib, Gtk, WebKit
+from gi.repository import Gdk, Gio, GLib, Gtk, WebKit
+
+from relay_update import ARCH, VERSION, install_update
 
 ORIGIN = "http://127.0.0.1:8080"
 SERVICE = "ai-relay.service"
+APP_ID = "dev.ai_relay"
+ICON_NAME = "dev.ai_relay.desktop"
+
+WINDOW_STYLE = """
+window.relay-window {
+    background-color: #070810;
+    color: #eef0ff;
+}
+window.relay-window headerbar {
+    background: #111321;
+    color: #eef0ff;
+    border-bottom: 1px solid #272b42;
+    box-shadow: none;
+}
+window.relay-window headerbar windowcontrols button {
+    color: #eef0ff;
+}
+window.relay-window.light {
+    background-color: #f6f5fc;
+    color: #221d37;
+}
+window.relay-window.light headerbar {
+    background: #fbfaff;
+    color: #221d37;
+    border-bottom-color: #d4cce7;
+}
+window.relay-window.light headerbar windowcontrols button {
+    color: #221d37;
+}
+"""
 
 EXTERNAL_LINKS = {
     "https://ollama.com/download",
@@ -29,6 +63,20 @@ EXTERNAL_LINKS = {
 
 
 class RelayDesktop(Gtk.Application):
+    update_running = False
+    restart_requested = False
+
+    def do_startup(self):
+        Gtk.Application.do_startup(self)
+        style = Gtk.CssProvider()
+        if hasattr(style, "load_from_string"):
+            style.load_from_string(WINDOW_STYLE)
+        else:
+            style.load_from_data(WINDOW_STYLE.encode("utf-8"))
+        Gtk.StyleContext.add_provider_for_display(
+            Gdk.Display.get_default(), style, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
+        )
+
     def do_activate(self):
         window = self.get_active_window()
         if window:
@@ -36,8 +84,17 @@ class RelayDesktop(Gtk.Application):
             return
 
         window = Gtk.ApplicationWindow(application=self, title="AI Relay")
+        window.add_css_class("relay-window")
+        window.set_icon_name(ICON_NAME)
+        window.set_titlebar(Gtk.HeaderBar())
         window.set_default_size(1000, 700)
         self.web = WebKit.WebView()
+        content = self.web.get_user_content_manager()
+        content.connect("script-message-received::relayWindowTheme", self.set_window_theme)
+        content.register_script_message_handler("relayWindowTheme", None)
+        if ARCH and Path(__file__).parent == Path.home() / ".local/lib/ai-relay":
+            content.connect("script-message-received::relayInstallUpdate", self.request_update)
+            content.register_script_message_handler("relayInstallUpdate", None)
         self.web.connect("decide-policy", self.decide_policy)
         self.status = Gtk.Label(label="Starting AI Relay…", wrap=True)
         self.status.set_margin_start(24)
@@ -45,6 +102,71 @@ class RelayDesktop(Gtk.Application):
         window.set_child(self.status)
         window.present()
         threading.Thread(target=self.start_relay, daemon=True).start()
+
+    def set_window_theme(self, _content, value):
+        window = self.web.get_root()
+        if not window or not (self.web.get_uri() or "").startswith(ORIGIN + "/") or not value.is_string():
+            return
+        theme = value.to_string()
+        if theme == "light":
+            window.add_css_class("light")
+        elif theme == "dark":
+            window.remove_css_class("light")
+
+    def request_update(self, _content, value):
+        window = self.web.get_root()
+        if (self.update_running or not window or self.web.get_uri() != ORIGIN + "/"
+                or not value.is_string()):
+            return
+        language, _, version = value.to_string().partition(" ")
+        if language not in ("en", "ru") or not VERSION.fullmatch(version):
+            return
+        self.update_running = True
+        russian = language == "ru"
+        message = f"Установить AI Relay {version}?" if russian else f"Install AI Relay {version}?"
+        detail = ("Relay перезапустится. Текущие запросы к моделям прервутся."
+                  if russian else "Relay will restart and interrupt active model requests.")
+        dialog = Gtk.AlertDialog(message=message, detail=detail, modal=True)
+        dialog.set_buttons(["Отмена", "Установить"] if russian else ["Cancel", "Install"])
+        dialog.set_cancel_button(0)
+        dialog.set_default_button(0)
+
+        def confirmed(source, result, _data):
+            try:
+                accepted = source.choose_finish(result) == 1
+            except GLib.Error:
+                accepted = False
+            if not accepted:
+                self.update_running = False
+                return
+            self.hold()
+            self.update_progress("downloading")
+            threading.Thread(target=self.run_update, args=(version,), daemon=True).start()
+
+        dialog.choose(window, None, confirmed, None)
+
+    def update_progress(self, phase):
+        if self.web.get_root() and self.web.get_uri() == ORIGIN + "/":
+            script = f"window.relayUpdateProgress?.('{phase}')"
+            self.web.evaluate_javascript(script, -1, None, None, None, None, None)
+
+    def run_update(self, version):
+        try:
+            install_update(Path(__file__).parent, version, lambda: GLib.idle_add(self.update_progress, "installing"))
+        except Exception as error:
+            print(f"AI Relay update failed: {error}", flush=True)
+            GLib.idle_add(self.finish_update, False)
+        else:
+            GLib.idle_add(self.finish_update, True)
+
+    def finish_update(self, success):
+        self.update_running = False
+        if success:
+            self.restart_requested = True
+            self.quit()
+        else:
+            self.update_progress("failed")
+        self.release()
 
     def start_relay(self):
         try:
@@ -104,4 +226,9 @@ class RelayDesktop(Gtk.Application):
 
 
 if __name__ == "__main__":
-    RelayDesktop(application_id="dev.ai_relay.desktop").run()
+    GLib.set_prgname(APP_ID)
+    GLib.set_application_name("AI Relay")
+    desktop = RelayDesktop(application_id=APP_ID)
+    desktop.run()
+    if desktop.restart_requested:
+        subprocess.Popen(("/usr/bin/python3", str(Path(__file__).resolve())), start_new_session=True)

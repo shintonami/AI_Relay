@@ -56,7 +56,7 @@ func (r *Router) SaveRouting(profile RoutingProfile) error {
 		}
 		node, model, remote := strings.Cut(target, "::")
 		if target == AutoModel || strings.TrimSpace(target) != target || len(target) > 512 ||
-			(remote && (r.peers[node] == nil || strings.TrimSpace(model) == "" || model == AutoModel || strings.Contains(model, "::"))) {
+			(remote && (r.peer(node) == nil || strings.TrimSpace(model) == "" || model == AutoModel || strings.Contains(model, "::"))) {
 			return errors.New("invalid routing target")
 		}
 	}

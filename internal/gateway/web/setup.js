@@ -22,10 +22,6 @@ async function checkSetup() {
       fetch("/v1/models?scope=local", { cache: "no-store", signal: AbortSignal.timeout(6500) })
         .then((response) => response.ok ? response.json() : null).catch(() => null),
     ]);
-    if (["linux", "darwin", "windows"].includes(setup.os) && !clientOS.dataset.changed) {
-      clientOS.value = setup.os;
-      updateDeviceGuide();
-    }
     const count = local?.data?.length ?? 0;
     const remoteCount = inventoryModels.filter(({ id }) => id.includes("::")).length;
     const command = byId("guide-ollama-command");
@@ -137,37 +133,22 @@ for (const [id, field] of [["guide-copy-url", guideURL], ["guide-copy-model", gu
 }
 document.addEventListener("relay-models-updated", updateGuideModels);
 const hostOS = byId("guide-source-os");
-const clientOS = byId("guide-client-os");
-const guideHost = byId("guide-host");
 const relayCommand = {
   linux: '"$HOME/.local/lib/ai-relay/relay"',
   darwin: '"/Applications/AI Relay.app/Contents/MacOS/relay"',
   windows: '& "$env:LOCALAPPDATA\\Programs\\AI Relay\\relay.exe"',
 };
 function updateDeviceGuide() {
-  const match = /^https:\/\/[a-z0-9][a-z0-9.-]*\.ts\.net\/?$/i.exec(guideHost.value.trim());
-  guideHost.setAttribute("aria-invalid", String(Boolean(guideHost.value && !match)));
-  const address = match ? match[0].replace(/\/$/, "") : "https://DEVICE.TAILNET.ts.net";
   const host = hostOS.value;
-  const client = clientOS.value;
-  const hostRestart = host === "linux" ? "\nsystemctl --user restart ai-relay.service" : "";
-  const clientRestart = client === "linux" ? " && systemctl --user restart ai-relay.service" : "";
-  const keyFromDownloads = client === "windows" ? '"$HOME\\Downloads\\device.key"' : '"$HOME/Downloads/device.key"';
+  const hostRestart = host === "linux" ? " && systemctl --user restart ai-relay.service" : "";
   byId("guide-linux").textContent = relayCommand[host] + " share" + hostRestart;
   say(byId("guide-host-restart"), host === "linux" ? "The Relay service runs in the background. You can close the terminal." : "Restart AI Relay and keep it open on this computer.");
   byId("guide-serve-admin").hidden = host !== "windows";
   byId("guide-serve").textContent =
     (host === "windows" ? "tailscale.exe" : "sudo tailscale") + " serve --bg --https=443 http://127.0.0.1:8788\n" +
     (host === "windows" ? "tailscale.exe" : "tailscale") + " serve status";
-  const connect = relayCommand[client] + " connect home " + address;
-  byId("guide-mac").textContent = client === "windows"
-    ? 'if (Test-Path ' + keyFromDownloads + ') { ' + connect + ' ' + keyFromDownloads + ' } else { ' + connect + ' }'
-    : '(if test -f ' + keyFromDownloads + '; then ' + connect + ' ' + keyFromDownloads +
-      '; else ' + connect + '; fi)' + clientRestart;
 }
 hostOS.addEventListener("change", updateDeviceGuide);
-clientOS.addEventListener("change", () => { clientOS.dataset.changed = "true"; updateDeviceGuide(); });
-guideHost.addEventListener("input", updateDeviceGuide);
 updateDeviceGuide();
 
 const languageChooser = byId("welcome");

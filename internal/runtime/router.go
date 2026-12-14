@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"maps"
 	"net/http"
 	"sort"
 	"strings"
@@ -21,15 +22,38 @@ type Backend interface {
 
 var ErrUnknownNode = errors.New("unknown compute node")
 
-// Router keeps a fixed set of destinations for the lifetime of the process.
 type Router struct {
 	local   Backend
+	peerMu  sync.RWMutex
 	peers   map[string]Backend
+	labels  map[string]string
 	profile routingState
 }
 
 func NewRouter(local Backend, peers map[string]Backend) *Router {
-	return &Router{local: local, peers: peers}
+	return &Router{local: local, peers: maps.Clone(peers), labels: make(map[string]string)}
+}
+
+func (r *Router) SetPeer(id string, backend Backend, label string) {
+	r.peerMu.Lock()
+	defer r.peerMu.Unlock()
+	if r.peers == nil {
+		r.peers = make(map[string]Backend)
+	}
+	r.peers[id] = backend
+	r.labels[id] = label
+}
+
+func (r *Router) SetPeerLabel(id, label string) {
+	r.peerMu.Lock()
+	defer r.peerMu.Unlock()
+	r.labels[id] = label
+}
+
+func (r *Router) peer(id string) Backend {
+	r.peerMu.RLock()
+	defer r.peerMu.RUnlock()
+	return r.peers[id]
 }
 
 func (r *Router) ListLocalModels(ctx context.Context) (ModelList, error) {
@@ -42,16 +66,19 @@ func (r *Router) ListModels(ctx context.Context) (ModelList, error) {
 		list ModelList
 		err  error
 	}
-	results := make(chan result, len(r.peers)+1)
+	r.peerMu.RLock()
+	peers := maps.Clone(r.peers)
+	r.peerMu.RUnlock()
+	results := make(chan result, len(peers)+1)
 	var requests sync.WaitGroup
 	listNode := func(node string, backend Backend) {
 		defer requests.Done()
 		list, err := backend.ListModels(ctx)
 		results <- result{node: node, list: list, err: err}
 	}
-	requests.Add(len(r.peers) + 1)
+	requests.Add(len(peers) + 1)
 	go listNode("", r.local)
-	for node, backend := range r.peers {
+	for node, backend := range peers {
 		go listNode(node, backend)
 	}
 	requests.Wait()
@@ -82,7 +109,7 @@ func (r *Router) ListModels(ctx context.Context) (ModelList, error) {
 			combined.Data = append(combined.Data, model)
 		}
 	}
-	if len(failures) == len(r.peers)+1 {
+	if len(failures) == len(peers)+1 {
 		return ModelList{}, errors.Join(failures...)
 	}
 	for _, failure := range failures {
@@ -112,9 +139,8 @@ func (r *Router) openTarget(ctx context.Context, target string, payload json.Raw
 	node, model, remote := strings.Cut(target, "::")
 	backend := r.local
 	if remote {
-		var exists bool
-		backend, exists = r.peers[node]
-		if !exists || strings.TrimSpace(model) == "" || strings.Contains(model, "::") {
+		backend = r.peer(node)
+		if backend == nil || strings.TrimSpace(model) == "" || strings.Contains(model, "::") {
 			return nil, ErrUnknownNode
 		}
 	} else if !rewrite {
@@ -144,8 +170,8 @@ func (r *Router) openTarget(ctx context.Context, target string, payload json.Raw
 }
 
 func (r *Router) FetchNodeMetrics(ctx context.Context, node string) (monitor.Snapshot, error) {
-	backend, exists := r.peers[node]
-	if !exists {
+	backend := r.peer(node)
+	if backend == nil {
 		return monitor.Snapshot{}, ErrUnknownNode
 	}
 	source, ok := backend.(interface {
