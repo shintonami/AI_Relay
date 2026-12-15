@@ -20,6 +20,8 @@
 
 ![AI Relay overview in the Midnight Blue theme with example telemetry](docs/assets/overview.png)
 
+<p align="center"><a href="#скриншоты--screenshots">Скриншоты · Screenshots</a></p>
+
 ## Русский
 
 AI Relay связывает **Ollama** и **LM Studio** на твоих компьютерах. Пусть домашний ПК считает на своей видеокарте, а ты отправляешь запросы с ноутбука через AI Relay, OpenCode или другой клиент с поддержкой OpenAI API. Для работы на одном компьютере достаточно локального сервера моделей.
@@ -55,13 +57,6 @@ AI Relay связывает **Ollama** и **LM Studio** на твоих комп
 | **Настройки** | Приоритеты запросов, основная и резервная модель для `relay-auto`, темы, масштаб, питание хоста и обновления. |
 
 **Освободить видеопамять.** После задачи выбери ПК в **Обзоре** и нажми **Освободить видеопамять**. Relay выгрузит модели Ollama или LM Studio с API v1 из памяти выбранного устройства. Файлы останутся на диске. Если через Relay ещё идёт запрос, дождись его окончания. Следующий запрос может снова загрузить модель. Для выгрузки с другого компьютера обнови и клиент, и хост.
-
-<details>
-<summary>Показать окно выгрузки моделей</summary>
-
-![AI Relay asks for confirmation before unloading models](docs/assets/unload.png)
-
-</details>
 
 ### Доступ и обновления
 
@@ -112,6 +107,20 @@ The [installation guide](docs/install.md#english) has distribution commands, che
 - On Linux, open **Settings → General → Updates → Check for updates**. Choose **Install update** if a supported package is available. Relay verifies the package and restarts. On macOS and Windows, download the new package from Releases. [Update guide](docs/install.md#english)
 
 [↑ Back to language selection](#ai-relay)
+
+## Скриншоты / Screenshots
+
+Интерфейс AI Relay с демонстрационными данными. · AI Relay with demo data.
+
+| Запросы / Requests | Подключение / Connection |
+| --- | --- |
+| [![Requests with a streamed model response](docs/assets/requests.png)](docs/assets/requests.png) | [![Device connections and local API settings](docs/assets/connection.png)](docs/assets/connection.png) |
+
+| Настройки и светлая тема / Settings and light theme | Выгрузка моделей / Model unloading |
+| --- | --- |
+| [![Settings in the Light theme](docs/assets/settings.png)](docs/assets/settings.png) | [![Confirmation dialog for unloading models](docs/assets/unload.png)](docs/assets/unload.png) |
+
+[↑ К выбору языка / Back to language selection](#ai-relay)
 
 ## Build from source / Сборка из исходников
 
