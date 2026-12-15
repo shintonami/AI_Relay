@@ -23,6 +23,11 @@ func TestSecurePeerTLS(t *testing.T) {
 			_, _ = io.WriteString(w, `{"object":"list","data":[]}`)
 		case "/api/metrics":
 			_, _ = io.WriteString(w, `{"os":"linux"}`)
+		case "/api/models/unload":
+			if r.Method != http.MethodPost || r.URL.RawQuery != "" {
+				t.Errorf("unexpected unload request: %s %s", r.Method, r.URL)
+			}
+			_, _ = io.WriteString(w, `{"unloaded":2}`)
 		default:
 			if got := r.Header.Get(runtime.ClientHeader); got != "background" {
 				t.Errorf("forwarded client class = %q", got)
@@ -55,6 +60,10 @@ func TestSecurePeerTLS(t *testing.T) {
 	}
 	if _, err := peer.FetchMetrics(t.Context()); err != nil {
 		t.Fatal(err)
+	}
+	router := runtime.NewRouter(peer, map[string]runtime.Backend{"fedora": peer})
+	if count, err := router.UnloadNodeModels(t.Context(), "fedora"); err != nil || count != 2 {
+		t.Fatalf("secure peer unload = %d, %v", count, err)
 	}
 	resp, err := peer.OpenChat(runtime.WithClientClass(t.Context(), "background"), []byte("{}"))
 	if err != nil {

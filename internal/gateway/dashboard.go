@@ -11,6 +11,7 @@ var dashboard embed.FS
 func registerDashboard(mux *http.ServeMux) {
 	for path, file := range map[string]string{
 		"/{$}":                 "index.html",
+		"/relay-icon.svg":      "relay-icon.svg",
 		"/dashboard.css":       "dashboard.css",
 		"/dashboard.js":        "dashboard.js",
 		"/setup.js":            "setup.js",

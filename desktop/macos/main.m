@@ -135,7 +135,7 @@
     self.window.title = @"AI Relay";
     self.window.contentMinSize = NSMakeSize(360, 330);
     NSString *savedTheme = [NSUserDefaults.standardUserDefaults stringForKey:@"RelayTheme"];
-    NSString *theme = [@[@"dark", @"light", @"system"] containsObject:savedTheme ?: @""] ? savedTheme : @"dark";
+    NSString *theme = [@[@"dark", @"graphite", @"light", @"system"] containsObject:savedTheme ?: @""] ? savedTheme : @"dark";
     [self applyTheme:theme];
     [self.window setFrameAutosaveName:@"RelayMainWindow"];
     self.window.releasedWhenClosed = NO;
@@ -241,7 +241,7 @@ decisionHandler:(void (^)(WKNavigationActionPolicy))handler {
     NSString *value = message.body;
     if ([message.name isEqualToString:@"relayLanguage"] && [@[@"ru", @"en"] containsObject:value]) {
         [NSUserDefaults.standardUserDefaults setObject:value forKey:@"RelayLanguage"];
-    } else if ([message.name isEqualToString:@"relayTheme"] && [@[@"dark", @"light", @"system"] containsObject:value]) {
+    } else if ([message.name isEqualToString:@"relayTheme"] && [@[@"dark", @"graphite", @"light", @"system"] containsObject:value]) {
         [NSUserDefaults.standardUserDefaults setObject:value forKey:@"RelayTheme"];
         [self applyTheme:value];
     }

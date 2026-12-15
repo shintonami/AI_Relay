@@ -16,11 +16,12 @@ import (
 )
 
 type localEngine struct {
-	mu     sync.RWMutex
-	name   string
-	client *ollama.Client
-	path   string
-	fixed  bool
+	mu       sync.RWMutex
+	activity sync.RWMutex
+	name     string
+	client   *ollama.Client
+	path     string
+	fixed    bool
 }
 
 func engineAddress(name string) string {
@@ -115,5 +116,35 @@ func (e *localEngine) ListModels(ctx context.Context) (runtime.ModelList, error)
 }
 
 func (e *localEngine) OpenChat(ctx context.Context, payload json.RawMessage) (*http.Response, error) {
-	return e.current().OpenChat(ctx, payload)
+	if !e.activity.TryRLock() {
+		return nil, runtime.ErrModelEngineBusy
+	}
+	response, err := e.current().OpenChat(ctx, payload)
+	if err != nil {
+		e.activity.RUnlock()
+		return nil, err
+	}
+	// A streaming generation is active until the response body is closed.
+	response.Body = &chatBody{ReadCloser: response.Body, release: sync.OnceFunc(e.activity.RUnlock)}
+	return response, nil
+}
+
+type chatBody struct {
+	io.ReadCloser
+	release func()
+}
+
+func (b *chatBody) Close() error {
+	defer b.release()
+	return b.ReadCloser.Close()
+}
+
+func (e *localEngine) UnloadModels(ctx context.Context) (int, error) {
+	if !e.activity.TryLock() {
+		return 0, runtime.ErrModelEngineBusy
+	}
+	defer e.activity.Unlock()
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	return e.client.UnloadEngineModels(ctx, e.name)
 }

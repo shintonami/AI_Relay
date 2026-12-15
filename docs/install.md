@@ -1,4 +1,4 @@
-# AI Relay 1.0
+# Install AI Relay / Установка AI Relay
 
 [Русский](#русский) · [English](#english)
 
@@ -31,7 +31,7 @@ sudo pacman -Syu --needed gtk4 webkitgtk-6.0 python-gobject
 Распакуй архив и запусти установщик от своего пользователя. Пример для x86-64.
 
 ```sh
-tar -xzf ai-relay-linux-amd64-v1.0.2.tar.gz
+tar -xzf ai-relay-linux-amd64-v1.0.3.tar.gz
 cd ai-relay-linux-amd64
 sh install.sh
 ```

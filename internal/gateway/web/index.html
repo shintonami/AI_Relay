@@ -14,11 +14,21 @@
   <script defer src="/updates.js"></script>
 </head>
 <body>
-  <header class="top"><div class="shell bar">
-    <span class="brand"><span class="mark" aria-hidden="true">↗</span> AI Relay</span>
-    <span class="status" id="health" role="status" data-i18n="Checking Relay">Checking Relay</span>
-  </div></header>
-  <main class="shell">
+  <a class="skip-link" href="#workspace" data-i18n="Skip to workspace">Skip to workspace</a>
+  <header class="top">
+    <div class="brand" translate="no"><img src="/relay-icon.svg" width="36" height="36" alt="">AI Relay</div>
+    <nav class="tabs" role="tablist" data-i18n-label="Workspace" aria-label="Workspace">
+      <button id="tab-overview" type="button" role="tab" aria-selected="true" aria-controls="overview"><span class="nav-icon icon-overview" aria-hidden="true"></span><span data-i18n="Overview">Overview</span></button>
+      <button id="tab-requests" type="button" role="tab" aria-selected="false" aria-controls="requests" tabindex="-1"><span class="nav-icon icon-requests" aria-hidden="true"></span><span data-i18n="Requests">Requests</span></button>
+      <button id="tab-connection" type="button" role="tab" aria-selected="false" aria-controls="connection" tabindex="-1"><span class="nav-icon icon-connection" aria-hidden="true"></span><span data-i18n="Connection">Connection</span></button>
+      <button id="tab-settings" type="button" role="tab" aria-selected="false" aria-controls="settings" tabindex="-1"><span class="nav-icon icon-settings" aria-hidden="true"></span><span data-i18n="Settings">Settings</span></button>
+    </nav>
+    <div class="sidebar-footer">
+      <span class="status" id="health" role="status" data-i18n="Checking Relay">Checking Relay</span>
+      <button type="button" class="open-guide sidebar-help" data-guide="start"><span class="help-icon" aria-hidden="true">?</span><span data-i18n="Quick start">Quick start</span></button>
+    </div>
+  </header>
+  <main class="shell" id="workspace" tabindex="-1">
     <aside id="update-notice" class="panel update-notice" hidden>
       <p id="update-notice-message" role="status"></p>
       <div class="actions">
@@ -28,17 +38,19 @@
       </div>
       <p id="update-notice-progress" role="status" hidden></p>
     </aside>
-    <nav class="tabs" role="tablist" data-i18n-label="Workspace" aria-label="Workspace">
-      <button id="tab-overview" type="button" role="tab" aria-selected="true" aria-controls="overview" data-i18n="Overview">Overview</button>
-      <button id="tab-requests" type="button" role="tab" aria-selected="false" aria-controls="requests" tabindex="-1" data-i18n="Requests">Requests</button>
-      <button id="tab-connection" type="button" role="tab" aria-selected="false" aria-controls="connection" tabindex="-1" data-i18n="Connection">Connection</button>
-      <button id="tab-settings" type="button" role="tab" aria-selected="false" aria-controls="settings" tabindex="-1" data-i18n="Settings">Settings</button>
-    </nav>
     <div id="overview" role="tabpanel" aria-labelledby="tab-overview" tabindex="0">
       <div class="page-head"><h1 data-i18n="Overview">Overview</h1></div>
+      <div class="overview-grid">
     <section id="hardware-panel" class="panel hardware" aria-labelledby="hardware-title">
-      <div class="panel-head"><h2 id="hardware-title" data-i18n="Hardware load">Hardware load</h2><select id="metrics-node" data-i18n-label="Compute device" aria-label="Compute device"><option value="local" data-i18n="Local">Local</option></select></div>
+      <div class="panel-head">
+        <h2 id="hardware-title" data-i18n="Hardware load">Hardware load</h2>
+        <div class="hardware-actions">
+          <select id="metrics-node" data-i18n-label="Compute device" aria-label="Compute device"><option value="local" data-i18n="Local">Local</option></select>
+          <button type="button" id="unload-models" data-i18n="Free GPU memory">Free GPU memory</button>
+        </div>
+      </div>
       <p class="muted" id="metrics-status" role="status" data-i18n="Reading hardware\u2026">Reading hardware…</p>
+      <p class="muted" id="unload-status" role="status" hidden></p>
       <div id="metrics" class="models"></div>
       <div id="trend" class="trend" hidden>
         <div class="panel-head chart-head">
@@ -58,7 +70,7 @@
         </div>
       </div>
     </section>
-      <div class="overview-grid">
+      <div class="overview-inventory">
       <section class="panel devices" aria-labelledby="nodes-title">
         <h2 id="nodes-title" data-i18n="Devices">Devices</h2>
         <div id="device-list" class="models"></div>
@@ -69,11 +81,12 @@
         <div id="models" class="models"></div>
       </section>
       </div>
+      </div>
     </div>
     <div id="requests" role="tabpanel" aria-labelledby="tab-requests" tabindex="0" hidden>
       <h1 data-i18n="Requests">Requests</h1>
-      <div id="request-hardware"></div>
-      <section class="panel" aria-labelledby="chat-title">
+      <div class="request-grid">
+      <section class="panel composer" aria-labelledby="chat-title">
         <h2 id="chat-title" data-i18n="Try a prompt">Try a prompt</h2>
         <form id="chat">
           <label for="model" data-i18n="Model">Model</label>
@@ -90,12 +103,15 @@
         <pre id="answer" hidden tabindex="0" data-i18n-label="Model response" aria-label="Model response"></pre>
         <p id="token-usage" class="muted" hidden></p>
       </section>
+      <div id="request-hardware"></div>
+      </div>
     <section class="panel" id="history-panel" aria-labelledby="history-title">
       <div class="panel-head">
         <h2 id="history-title" data-i18n="Session history">Session history</h2>
         <button id="clear-history" type="button" disabled data-i18n="Clear history">Clear history</button>
       </div>
       <p class="muted" data-i18n="Only prompts sent from this window appear here.">Only prompts sent from this window appear here.</p>
+      <p id="history-empty" class="muted" data-i18n="No requests in this session yet.">No requests in this session yet.</p>
       <div id="history" class="models"></div>
     </section>
     <section class="panel" id="tasks-panel" hidden aria-labelledby="tasks-title">
@@ -113,16 +129,18 @@
       <button id="copy" type="button" data-i18n="Copy URL">Copy URL</button>
       <span class="muted" id="copy-status" role="status"></span>
     </section>
-    <section class="panel" aria-labelledby="services-title">
-      <div class="panel-head"><h2 id="services-title" data-i18n="Services">Services</h2><button class="open-system" type="button" data-i18n="Service settings">Service settings</button></div>
-      <div id="connection-services" class="models" role="status"></div>
-    </section>
+    <div class="connection-grid">
     <section class="panel secure-panel" aria-labelledby="secure-title">
       <div class="panel-head"><h2 id="secure-title" data-i18n="Device connections">Device connections</h2><button type="button" class="add-device" data-i18n="Add a device">Add a device</button></div>
       <p class="muted" data-i18n="Remote devices can use HTTPS with a device key through Tailscale Serve.">Remote devices can use HTTPS with a device key through Tailscale Serve.</p>
       <div id="connection-devices" class="models"></div>
       <p class="muted" id="device-result" role="status"></p>
     </section>
+    <section class="panel" aria-labelledby="services-title">
+      <div class="panel-head"><h2 id="services-title" data-i18n="Services">Services</h2><button class="open-system" type="button" data-i18n="Service settings">Service settings</button></div>
+      <div id="connection-services" class="models" role="status"></div>
+    </section>
+    </div>
     <section class="panel" aria-labelledby="client-model-title">
       <div class="panel-head"><h2 id="client-model-title" data-i18n="Client model ID">Client model ID</h2><button type="button" class="open-guide" data-guide="clients" data-i18n="Configure a client">Configure a client</button></div>
       <label for="client-model" data-i18n="Choose the model to configure in OpenCode">Choose the model to configure in OpenCode</label>
@@ -135,7 +153,7 @@
     </section>
     </div>
     <div id="settings" role="tabpanel" aria-labelledby="tab-settings" tabindex="0" hidden>
-      <div class="panel-head settings-head"><h1 data-i18n="Settings">Settings</h1><button type="button" class="open-guide" data-guide="start" data-i18n="Quick start">Quick start</button></div>
+      <div class="page-head"><h1 data-i18n="Settings">Settings</h1></div>
       <div class="actions settings-nav" aria-label="Settings" data-i18n-label="Settings">
         <button id="settings-main" type="button" aria-pressed="true" data-i18n="General">General</button>
         <button id="settings-system" type="button" aria-controls="system-settings" aria-pressed="false" data-i18n="Services and startup">Services and startup</button>
@@ -208,23 +226,27 @@
           <p id="host-power-caffeine" class="muted" data-i18n="Caffeine can pause desktop timers.">Caffeine can pause desktop timers.</p>
         </section>
       </div>
-      <div id="general-settings">
-      <section class="panel" id="queue-panel" hidden>
-        <h2 data-i18n="Request priorities">Request priorities</h2>
-        <p class="muted" data-i18n="Higher priority requests move ahead in the queue. Active responses keep running.">Higher priority requests move ahead in the queue. Active responses keep running.</p>
-        <form id="queue-form">
-          <div class="settings-grid">
-            <div><label for="queue-parallel" data-i18n="Parallel generations">Parallel generations</label><input id="queue-parallel" name="parallel" type="number" min="1" max="4" required></div>
-            <div><label for="queue-interactive" data-i18n="Interactive clients">Interactive clients</label><select id="queue-interactive" name="interactive"></select></div>
-            <div><label for="queue-standard" data-i18n="Standard clients">Standard clients</label><select id="queue-standard" name="standard"></select></div>
-            <div><label for="queue-background" data-i18n="Background agents">Background agents</label><select id="queue-background" name="background"></select></div>
-          </div>
-          <div class="actions">
-            <button type="submit" class="primary" data-i18n="Save priorities">Save priorities</button>
-            <button type="button" class="open-guide" data-guide="clients" data-i18n="Configure a client">Configure a client</button>
-            <span class="muted" id="queue-message" role="status"></span>
-          </div>
-        </form>
+      <div id="general-settings" class="settings-panels">
+      <section class="panel preferences appearance-panel">
+        <h2 data-i18n="Appearance">Appearance</h2>
+        <label for="interface-theme" data-i18n="Interface theme">Interface theme</label>
+        <select id="interface-theme">
+          <option value="dark" data-i18n="Midnight blue">Midnight blue</option>
+          <option value="graphite" data-i18n="Graphite">Graphite</option>
+          <option value="light" data-i18n="Light">Light</option>
+          <option value="system" data-i18n="System">System</option>
+        </select>
+        <label for="interface-scale" data-i18n="Interface scale">Interface scale</label>
+        <div class="scale-control">
+          <input type="range" id="interface-scale" min="75" max="140" step="5" value="100">
+          <output id="scale-value" for="interface-scale"></output>
+          <button type="button" id="scale-reset" data-i18n="Reset scale">Reset scale</button>
+        </div>
+        <label for="glass-level" data-i18n="Panel transparency">Panel transparency</label>
+        <div class="scale-control">
+          <input type="range" id="glass-level" min="0" max="60" step="1" value="24">
+          <output id="glass-value" for="glass-level"></output>
+        </div>
       </section>
       <section class="panel">
         <h2 data-i18n="Language">Language</h2>
@@ -246,26 +268,6 @@
         <p id="update-status" role="status"></p>
       </section>
       <section class="panel preferences">
-        <h2 data-i18n="Appearance">Appearance</h2>
-        <label for="interface-theme" data-i18n="Interface theme">Interface theme</label>
-        <select id="interface-theme">
-          <option value="dark" data-i18n="Dark">Dark</option>
-          <option value="light" data-i18n="Light">Light</option>
-          <option value="system" data-i18n="System">System</option>
-        </select>
-        <label for="interface-scale" data-i18n="Interface scale">Interface scale</label>
-        <div class="scale-control">
-          <input type="range" id="interface-scale" min="75" max="140" step="5" value="100">
-          <output id="scale-value" for="interface-scale"></output>
-          <button type="button" id="scale-reset" data-i18n="Reset scale">Reset scale</button>
-        </div>
-        <label for="glass-level" data-i18n="Panel transparency">Panel transparency</label>
-        <div class="scale-control">
-          <input type="range" id="glass-level" min="0" max="60" step="1" value="24">
-          <output id="glass-value" for="glass-level"></output>
-        </div>
-      </section>
-      <section class="panel preferences">
         <h2 data-i18n="Monitoring">Monitoring</h2>
         <label for="sample-period" data-i18n="Refresh interval">Refresh interval</label>
         <select id="sample-period">
@@ -274,7 +276,24 @@
           <option value="5000" data-i18n="5 seconds">5 seconds</option>
         </select>
       </section>
-      <section class="panel routing-panel" id="routing-panel" hidden>
+      <section class="panel settings-wide" id="queue-panel" hidden>
+        <h2 data-i18n="Request priorities">Request priorities</h2>
+        <p class="muted" data-i18n="Higher priority requests move ahead in the queue. Active responses keep running.">Higher priority requests move ahead in the queue. Active responses keep running.</p>
+        <form id="queue-form">
+          <div class="settings-grid">
+            <div><label for="queue-parallel" data-i18n="Parallel generations">Parallel generations</label><input id="queue-parallel" name="parallel" type="number" min="1" max="4" required></div>
+            <div><label for="queue-interactive" data-i18n="Interactive clients">Interactive clients</label><select id="queue-interactive" name="interactive"></select></div>
+            <div><label for="queue-standard" data-i18n="Standard clients">Standard clients</label><select id="queue-standard" name="standard"></select></div>
+            <div><label for="queue-background" data-i18n="Background agents">Background agents</label><select id="queue-background" name="background"></select></div>
+          </div>
+          <div class="actions">
+            <button type="submit" class="primary" data-i18n="Save priorities">Save priorities</button>
+            <button type="button" class="open-guide" data-guide="clients" data-i18n="Configure a client">Configure a client</button>
+            <span class="muted" id="queue-message" role="status"></span>
+          </div>
+        </form>
+      </section>
+      <section class="panel routing-panel settings-wide" id="routing-panel" hidden>
         <h2 data-i18n="Model routing">Model routing</h2>
         <p class="muted" data-i18n="Use relay-auto in your client to follow this profile.">Use relay-auto in your client to follow this profile.</p>
         <form id="routing-form">
@@ -291,6 +310,14 @@
       </div>
     </div>
   </main>
+  <dialog id="unload-dialog" aria-labelledby="unload-title" aria-describedby="unload-detail">
+    <h2 id="unload-title" data-i18n="Free GPU memory">Free GPU memory</h2>
+    <p id="unload-detail"></p>
+    <div class="actions">
+      <button type="button" id="unload-cancel" data-i18n="Cancel" autofocus>Cancel</button>
+      <button type="button" id="unload-confirm" class="primary" data-i18n="Unload models">Unload models</button>
+    </div>
+  </dialog>
   <dialog id="welcome" aria-labelledby="welcome-title">
     <h2 id="welcome-title">Язык интерфейса / Interface language</h2>
     <div class="actions">

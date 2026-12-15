@@ -1,10 +1,12 @@
 package gateway
 
 import (
+	"context"
 	"crypto/subtle"
 	"net"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/shintonami/AI_Relay/internal/runtime"
 )
@@ -25,8 +27,9 @@ func NewScheduledShareHandler(local runtime.Backend, key string, queue *Queue) h
 			http.NotFound(w, r)
 			return
 		}
-		switch r.Method + " " + r.URL.EscapedPath() {
-		case "GET /healthz", "GET /api/metrics", "GET /v1/models", "POST /v1/chat/completions":
+		route := r.Method + " " + r.URL.EscapedPath()
+		switch route {
+		case "GET /healthz", "GET /api/metrics", "GET /v1/models", "POST /v1/chat/completions", "POST /api/models/unload":
 		default:
 			http.NotFound(w, r)
 			return
@@ -39,7 +42,7 @@ func NewScheduledShareHandler(local runtime.Backend, key string, queue *Queue) h
 			writeChatError(w, http.StatusUnauthorized, "invalid_api_key", "A valid Relay device key is required.")
 			return
 		}
-		if r.Method != http.MethodPost || queue == nil {
+		if route != "POST /v1/chat/completions" || queue == nil {
 			slots := reads
 			if r.Method == http.MethodPost {
 				slots = generations
@@ -57,6 +60,18 @@ func NewScheduledShareHandler(local runtime.Backend, key string, queue *Queue) h
 		r = r.Clone(r.Context())
 		r.Header.Del("Authorization")
 		r.URL.RawQuery = ""
+		if route == "POST /api/models/unload" {
+			unloader, ok := local.(modelUnloader)
+			if !ok {
+				writeUnloadResult(w, 0, runtime.ErrUnloadUnsupported)
+				return
+			}
+			ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
+			defer cancel()
+			count, err := unloader.UnloadModels(ctx)
+			writeUnloadResult(w, count, err)
+			return
+		}
 		api.ServeHTTP(w, r)
 	})
 }

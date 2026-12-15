@@ -19,6 +19,7 @@ import (
 
 type Client struct {
 	baseURL    string
+	serverURL  *url.URL
 	modelsURL  string
 	metricsURL string
 	chatURL    string
@@ -43,6 +44,7 @@ func NewClient(baseURL string) (*Client, error) {
 	}
 	return &Client{
 		baseURL:    base.Scheme + "://" + base.Host,
+		serverURL:  base,
 		modelsURL:  base.JoinPath("v1", "models").String(),
 		metricsURL: base.JoinPath("api", "metrics").String(),
 		chatURL:    base.JoinPath("v1", "chat", "completions").String(),

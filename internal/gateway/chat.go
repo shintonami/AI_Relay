@@ -56,6 +56,11 @@ func chatHandler(backend runtime.Backend, tasks *taskList) http.HandlerFunc {
 				writeChatError(w, http.StatusNotFound, "model_not_found", "Unknown node or invalid node-qualified model ID.")
 				return
 			}
+			if errors.Is(err, runtime.ErrModelEngineBusy) {
+				w.Header().Set("Retry-After", "1")
+				writeChatError(w, http.StatusServiceUnavailable, "engine_busy", "The model engine is unloading models. Try again shortly.")
+				return
+			}
 			log.Printf("chat completion: %v", err)
 			if errors.Is(err, context.DeadlineExceeded) {
 				writeChatError(w, http.StatusGatewayTimeout, "upstream_timeout", "The model server did not complete the request in time.")

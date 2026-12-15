@@ -23,29 +23,33 @@ ICON_NAME = "dev.ai_relay.desktop"
 
 WINDOW_STYLE = """
 window.relay-window {
-    background-color: #070810;
-    color: #eef0ff;
+    background-color: #080d17;
+    color: #edf5ff;
 }
 window.relay-window headerbar {
-    background: #111321;
-    color: #eef0ff;
-    border-bottom: 1px solid #272b42;
+    background: #0c1422;
+    color: #edf5ff;
+    border-bottom: 1px solid #25344d;
     box-shadow: none;
 }
 window.relay-window headerbar windowcontrols button {
-    color: #eef0ff;
+    color: #edf5ff;
+}
+window.relay-window.graphite headerbar {
+    background: #15161a;
+    border-bottom-color: #363943;
 }
 window.relay-window.light {
-    background-color: #f6f5fc;
-    color: #221d37;
+    background-color: #f1f5fb;
+    color: #13243b;
 }
 window.relay-window.light headerbar {
-    background: #fbfaff;
-    color: #221d37;
-    border-bottom-color: #d4cce7;
+    background: #f8faff;
+    color: #13243b;
+    border-bottom-color: #d3deed;
 }
 window.relay-window.light headerbar windowcontrols button {
-    color: #221d37;
+    color: #13243b;
 }
 """
 
@@ -108,10 +112,12 @@ class RelayDesktop(Gtk.Application):
         if not window or not (self.web.get_uri() or "").startswith(ORIGIN + "/") or not value.is_string():
             return
         theme = value.to_string()
-        if theme == "light":
-            window.add_css_class("light")
-        elif theme == "dark":
-            window.remove_css_class("light")
+        if theme in ("dark", "graphite", "light"):
+            for name in ("graphite", "light"):
+                if theme == name:
+                    window.add_css_class(name)
+                else:
+                    window.remove_css_class(name)
 
     def request_update(self, _content, value):
         window = self.web.get_root()

@@ -1,6 +1,23 @@
 "use strict";
 
 const russian = {
+  "Free GPU memory": "Освободить видеопамять",
+  "Unload models": "Выгрузить модели",
+  "The selected device is no longer available.": "Выбранное устройство больше недоступно.",
+  "Unload all models from memory on {device}?": "Выгрузить из памяти все модели на устройстве «{device}»?",
+  "Unloading models on {device}…": "Выгружаем модели на устройстве «{device}»…",
+  "Models unloaded on {device}.": "Модели выгружены на устройстве «{device}».",
+  "No models are loaded on {device}.": "На устройстве «{device}» нет загруженных моделей.",
+  "Could not free model memory on {device}.": "Не удалось освободить память моделей на устройстве «{device}».",
+  "A request is running on {device}. Try again when it finishes.": "На устройстве «{device}» ещё идёт запрос. Повтори после его завершения.",
+  "Model unloading is unavailable on {device}. Update Relay or check your model engine.": "Выгрузка моделей на устройстве «{device}» недоступна. Обнови Relay или проверь сервер моделей.",
+  "Some model memory on {device} may still be in use. Try again shortly.": "На устройстве «{device}» модели ещё могут занимать память. Повтори чуть позже.",
+  "The model engine is unloading models. Try again shortly.": "Сервер выгружает модели. Повтори запрос чуть позже.",
+  "Midnight blue": "Полуночный синий",
+  "Graphite": "Графит",
+  "Skip to workspace": "К рабочей области",
+  "No requests in this session yet.": "В этой сессии пока нет запросов.",
+  "Clear this session history?": "Очистить историю этой сессии?",
   "Transfer device.key through a trusted channel, then add the device using the Serve address and the key file.": "Перенеси device.key через доверенный канал. Затем добавь устройство, указав адрес Serve и выбрав файл ключа.",
   "Device connected.": "Устройство подключено.",
   "Device renamed.": "Имя устройства обновлено.",

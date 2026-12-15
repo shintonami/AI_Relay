@@ -22,6 +22,12 @@ type Backend interface {
 
 var ErrUnknownNode = errors.New("unknown compute node")
 
+var (
+	ErrModelEngineBusy   = errors.New("the model engine is busy")
+	ErrUnloadUnsupported = errors.New("model unloading is unavailable")
+	ErrModelsStillLoaded = errors.New("model unloading did not finish")
+)
+
 type Router struct {
 	local   Backend
 	peerMu  sync.RWMutex
@@ -181,4 +187,25 @@ func (r *Router) FetchNodeMetrics(ctx context.Context, node string) (monitor.Sna
 		return monitor.Snapshot{}, errors.New("metrics unavailable for node")
 	}
 	return source.FetchMetrics(ctx)
+}
+
+func (r *Router) UnloadNodeModels(ctx context.Context, node string) (int, error) {
+	backend := r.local
+	if node != "local" {
+		backend = r.peer(node)
+		if backend == nil {
+			return 0, ErrUnknownNode
+		}
+		peer, ok := backend.(interface{ AuthenticatedHTTPS() bool })
+		if !ok || !peer.AuthenticatedHTTPS() {
+			return 0, ErrUnloadUnsupported
+		}
+	}
+	unloader, ok := backend.(interface {
+		UnloadModels(context.Context) (int, error)
+	})
+	if !ok {
+		return 0, ErrUnloadUnsupported
+	}
+	return unloader.UnloadModels(ctx)
 }

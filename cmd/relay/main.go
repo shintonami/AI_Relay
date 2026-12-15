@@ -17,7 +17,7 @@ import (
 	"github.com/shintonami/AI_Relay/internal/runtime/ollama"
 )
 
-const version = "1.0.2"
+const version = "1.0.3"
 
 func main() {
 	if len(os.Args) == 2 && os.Args[1] == "--version" {

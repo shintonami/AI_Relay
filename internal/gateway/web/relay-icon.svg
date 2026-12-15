@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title description">
+  <title id="title">AI Relay</title>
+  <desc id="description">A central switch connects three nodes inside a dark violet app tile.</desc>
+  <defs>
+    <linearGradient id="tile" x1="0" x2="1" y1="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#292247"/>
+      <stop offset="1" stop-color="#0B0B16"/>
+    </linearGradient>
+    <linearGradient id="signal" x1="0" x2="1" y1="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#A58BFC"/>
+      <stop offset="1" stop-color="#E9E0FF"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="112" fill="url(#tile)" stroke="#4E436F" stroke-width="4"/>
+  <path d="M142 256H226C260 256 279 230 303 205L359 146M226 256C260 256 279 282 303 307L359 366"
+        fill="none" stroke="url(#signal)" stroke-width="30" stroke-linecap="round"/>
+  <g fill="#19152D" stroke="#DCCEFF" stroke-width="18">
+    <circle cx="142" cy="256" r="29"/>
+    <circle cx="359" cy="146" r="29"/>
+    <circle cx="359" cy="366" r="29"/>
+  </g>
+  <circle cx="232" cy="256" r="23" fill="#F5EEFF"/>
+</svg>

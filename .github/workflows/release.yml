@@ -92,7 +92,13 @@ jobs:
         run: |
           version=$(sed -n 's/^const version = "\([^"]*\)"/\1/p' cmd/relay/main.go)
           test "$TAG" = "v$version"
+          notes="$PWD/docs/releases/$TAG.md"
+          if [ -f "$notes" ]; then
+            set -- --notes-file "$notes"
+          else
+            set -- --generate-notes
+          fi
           cd assets
           sha256sum -- *.tar.gz *.zip *.exe > SHA256SUMS.txt
-          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "AI Relay $version" --generate-notes --draft ./*
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "AI Relay $version" "$@" --draft ./*
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest

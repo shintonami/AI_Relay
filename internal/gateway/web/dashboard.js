@@ -34,7 +34,8 @@ function showUsage(usage) {
 }
 
 function renderHistory() {
-  clearHistory.disabled = Boolean(active) || (history.length === 0 && !byId("prompt").value);
+  clearHistory.disabled = Boolean(active) || history.length === 0;
+  byId("history-empty").hidden = history.length > 0;
   historyList.replaceChildren(...history.map((entry) => {
     const item = document.createElement("details");
     const title = document.createElement("summary");
@@ -58,18 +59,14 @@ function renderHistory() {
 }
 
 clearHistory.addEventListener("click", () => {
+  if (!history.length || !window.confirm(t("Clear this session history?"))) return;
   history.length = 0;
-  byId("prompt").value = "";
   answer.textContent = "";
   answer.hidden = true;
   showUsage(undefined);
   say(chatStatus, "");
   say(byId("routing-target"), "");
   renderHistory();
-});
-
-byId("prompt").addEventListener("input", () => {
-  clearHistory.disabled = Boolean(active) || (history.length === 0 && !byId("prompt").value);
 });
 
 apiURL.value = new URL("/v1", location.href).href;
@@ -80,6 +77,7 @@ async function responseError(response) {
     queue_busy: "The generation queue is busy. Try again shortly.",
     upstream_error: "The model server is unavailable. Check the Relay connection.",
     upstream_timeout: "The model server timed out.",
+    engine_busy: "The model engine is unloading models. Try again shortly.",
     model_not_found: "The selected model or device was not found.",
     request_canceled: "Generation was stopped in Relay.",
   };
@@ -307,15 +305,60 @@ refreshTasks();
 setInterval(refreshTasks, 1000);
 
 const metricsNode = byId("metrics-node");
+const unloadModels = byId("unload-models");
+const unloadStatus = byId("unload-status");
+const unloadDialog = byId("unload-dialog");
+let unloadTarget;
 let metricsPending = false;
 let knownNodes = [];
 let inventoryModels = [];
 let nodeRequest;
+let renderedNodes;
+let metricNodeChosen = false;
 const samples = new Map();
 
 function deviceTitle(id) {
   return id === "local" ? t("Local") : knownNodes.find((node) => node.name === id)?.label || id;
 }
+
+unloadModels.addEventListener("click", () => {
+  const node = metricsNode.value;
+  if (!node) return;
+  const device = node === "local" ? t("This device") : deviceTitle(node);
+  unloadTarget = { node, device };
+  say(byId("unload-detail"), "Unload all models from memory on {device}?", { device });
+  unloadDialog.showModal();
+});
+byId("unload-cancel").addEventListener("click", () => unloadDialog.close());
+byId("unload-confirm").addEventListener("click", async () => {
+  const { node, device } = unloadTarget;
+  unloadDialog.close();
+  unloadModels.disabled = true;
+  unloadStatus.hidden = false;
+  say(unloadStatus, "Unloading models on {device}…", { device });
+  try {
+    const response = await fetch(`/api/nodes/${encodeURIComponent(node)}/unload`, {
+      method: "POST", headers: controls, signal: AbortSignal.timeout(20000),
+    });
+    const failure = "Could not free model memory on {device}.";
+    const result = await response.json().catch(() => null);
+    const messages = {
+      busy: "A request is running on {device}. Try again when it finishes.",
+      unknown_node: "The selected device is no longer available.",
+      unsupported: "Model unloading is unavailable on {device}. Update Relay or check your model engine.",
+      still_loaded: "Some model memory on {device} may still be in use. Try again shortly.",
+    };
+    const message = response.ok && Number.isInteger(result?.unloaded)
+      ? result.unloaded > 0 ? "Models unloaded on {device}." : "No models are loaded on {device}."
+      : messages[result?.error] || failure;
+    say(unloadStatus, message, { device });
+  } catch {
+    say(unloadStatus, "Could not free model memory on {device}.", { device });
+  } finally {
+    unloadModels.disabled = false;
+    if (metricsNode.value === node) refreshMetrics();
+  }
+});
 
 async function refreshNodes() {
   nodeRequest?.abort();
@@ -332,10 +375,15 @@ async function refreshNodes() {
       label.textContent = deviceTitle(label.dataset.deviceId);
     }
     updateMetricNodes(inventoryModels);
+    const signature = JSON.stringify([language, nodes]);
+    if (signature === renderedNodes) return;
+    renderedNodes = signature;
     byId("device-list").replaceChildren(...knownNodes.map((node) => {
       const card = document.createElement("button");
       card.type = "button";
-      card.className = "model";
+      card.className = "model device-choice";
+      card.dataset.node = node.name;
+      card.setAttribute("aria-pressed", String(metricsNode.value === node.name));
       const name = document.createElement("strong");
       name.textContent = deviceTitle(node.name);
       const state = document.createElement("span");
@@ -390,6 +438,7 @@ async function refreshNodes() {
     document.dispatchEvent(new Event("relay-nodes-updated"));
   } catch {
     if (nodeRequest !== request) return;
+    renderedNodes = undefined;
     byId("device-list").textContent = t("Device status unavailable.");
     byId("connection-devices").textContent = t("Device status unavailable.");
 
@@ -525,9 +574,14 @@ function updateMetricNodes(models) {
     if (id.includes("::")) nodes.add(id.split("::")[0]);
   }
   if (selected) nodes.add(selected);
-  metricsNode.replaceChildren(...[...nodes].map((node) => (node === "local" ? localizedOption("Local", node) : new Option(deviceTitle(node), node))));
-  if (selected && selected !== "local") metricsNode.value = selected;
+  const options = [...nodes].map((node) => node === "local" ? localizedOption("Local", node) : new Option(deviceTitle(node), node));
+  if (options.length !== metricsNode.options.length || options.some((option, index) => {
+    const current = metricsNode.options[index];
+    return option.value !== current.value || option.text !== current.text;
+  })) metricsNode.replaceChildren(...options);
+  if (metricNodeChosen || selected !== "local") metricsNode.value = selected;
   else if (!models.some(({ id }) => !id.includes("::")) && nodes.size > 1) metricsNode.selectedIndex = 1;
+  markMetricNode();
 }
 function metric(title, text, percent) {
   const card = document.createElement("div");
@@ -600,7 +654,14 @@ async function refreshMetrics() {
     if (metricsNode.value !== node) refreshMetrics();
   }
 }
+function markMetricNode() {
+  for (const button of byId("device-list").querySelectorAll(".device-choice")) {
+    button.setAttribute("aria-pressed", String(button.dataset.node === metricsNode.value));
+  }
+}
 metricsNode.addEventListener("change", () => {
+  metricNodeChosen = true;
+  markMetricNode();
   metricsAvailable = false;
   byId("metrics").replaceChildren();
   byId("trend").hidden = true;
@@ -623,7 +684,7 @@ const nativeTheme = window.webkit?.messageHandlers?.relayTheme;
 const windowTheme = window.webkit?.messageHandlers?.relayWindowTheme;
 const systemTheme = matchMedia("(prefers-color-scheme: light)");
 const savedTheme = nativeTheme ? window.relaySavedTheme : loadPreference("theme", "dark");
-theme.value = ["dark", "light", "system"].includes(savedTheme) ? savedTheme : "dark";
+theme.value = ["dark", "graphite", "light", "system"].includes(savedTheme) ? savedTheme : "dark";
 function applyTheme() {
   const resolvedTheme = theme.value === "system" ?
     (systemTheme.matches ? "light" : "dark") : theme.value;
@@ -686,6 +747,7 @@ function selectTab(selected) {
     tab.tabIndex = current ? 0 : -1;
     byId(tab.getAttribute("aria-controls")).hidden = !current;
   }
+  window.scrollTo(0, 0);
 }
 tabs.forEach((tab, index) => {
   tab.addEventListener("click", () => selectTab(tab));
@@ -693,6 +755,8 @@ tabs.forEach((tab, index) => {
     const target = {
       ArrowLeft: tabs[(index + tabs.length - 1) % tabs.length],
       ArrowRight: tabs[(index + 1) % tabs.length],
+      ArrowUp: tabs[(index + tabs.length - 1) % tabs.length],
+      ArrowDown: tabs[(index + 1) % tabs.length],
       Home: tabs[0],
       End: tabs[tabs.length - 1],
     }[event.key];

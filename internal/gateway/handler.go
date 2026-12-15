@@ -21,6 +21,7 @@ func NewScheduledHandler(backend runtime.Backend, queue *Queue, engine string) h
 	mux.HandleFunc("GET /api/setup", loopbackControl(func(w http.ResponseWriter, _ *http.Request) { setupStatus(w, engine) }))
 	registerMetrics(mux, backend)
 	registerRouting(mux, backend)
+	registerModelUnload(mux, backend)
 	if nodes, ok := backend.(interface {
 		NodeStatuses(context.Context) []runtime.NodeStatus
 	}); ok {

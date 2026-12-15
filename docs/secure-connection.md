@@ -63,8 +63,9 @@ tailscale serve status
 
 Serve должен показывать доступ внутри tailnet. Запомни выданный адрес
 `https://<имя>.<tailnet>.ts.net`. На порт 8788 направляются только
-проверка доступности, список локальных моделей, чат и аппаратные метрики.
-Панель и операции управления доступны на локальном порту 8080.
+проверка доступности, список локальных моделей, чат, аппаратные метрики
+и выгрузка моделей из памяти. Панель, системные настройки и управление
+устройствами доступны на локальном порту 8080.
 Вычислительный вход требует одновременно ключ Relay и идентификатор
 пользователя, который добавляет Tailscale Serve. У публичного Funnel
 такого идентификатора нет. Подключайся с обычного устройства,
@@ -156,6 +157,8 @@ and Ollama.
 The compute endpoint requires both the Relay device key and a user
 identity forwarded by Tailscale Serve. Funnel traffic and tagged clients
 do not carry the required identity. Use a user-signed-in client.
+The same access checks apply when a client unloads models from memory on
+the host. The dashboard, system settings, and device management stay on localhost.
 To restrict access to a single Mac, allow only its Tailscale IP to reach
 Fedora on TCP 443 and remove any overlapping broad rules.
 

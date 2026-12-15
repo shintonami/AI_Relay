@@ -2,11 +2,11 @@
 
 ## Русский
 
-Скопируй на Fedora архив `ai-relay-linux-amd64-v1.0.2.tar.gz` и открой терминал в папке с архивом. Для ARM64 используй архив с суффиксом `arm64`.
+Скопируй на Fedora архив `ai-relay-linux-amd64-v1.0.3.tar.gz` и открой терминал в папке с архивом. Для ARM64 используй архив с суффиксом `arm64`.
 
 ```sh
 sudo dnf install gtk4 webkitgtk6.0 python3-gobject gobject-introspection
-tar -xzf ai-relay-linux-amd64-v1.0.2.tar.gz
+tar -xzf ai-relay-linux-amd64-v1.0.3.tar.gz
 cd ai-relay-linux-amd64
 sh install.sh
 ```
@@ -46,7 +46,7 @@ sh install.sh
 
 ## English
 
-Copy `ai-relay-linux-amd64-v1.0.2.tar.gz` to Fedora and open a terminal in its folder. Use the archive ending in `arm64` on ARM64. Install the dependencies, extract the archive and run `sh install.sh` as shown above. Stop any manually started Relay with **Ctrl+C** in its terminal, then open **AI Relay** from the applications menu.
+Copy `ai-relay-linux-amd64-v1.0.3.tar.gz` to Fedora and open a terminal in its folder. Use the archive ending in `arm64` on ARM64. Install the dependencies, extract the archive and run `sh install.sh` as shown above. Stop any manually started Relay with **Ctrl+C** in its terminal, then open **AI Relay** from the applications menu.
 
 The installer asks whether to start the `ai-relay.service` user service at sign-in. Enter keeps the current setting. You can also change it in Settings → Services and startup. Opening the app starts the server immediately. The service continues after the window closes. Keep Fedora awake and logged in with Ollama and Tailscale running for remote access. When the existing `device.key` is present, the service enables the authenticated loopback port `8788` for the existing Tailscale Serve configuration.
 
